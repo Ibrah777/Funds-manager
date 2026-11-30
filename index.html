@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172e2a">
+<meta name="description" content="Gérez votre budget personnel, sans compte ni connexion bancaire.">
+<title>Funds Manager — Mon budget</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="./"><img src="./icon.svg" alt="" width="42" height="42"><span>Funds<span class="accent"> Manager</span><small>Vos finances, à votre rythme.</small></span></a><button id="theme" type="button" class="secondary" aria-label="Changer le thème">Thème</button><button id="install" type="button" hidden>Installer</button></header>
+<main>
+<section class="hero"><div><p class="eyebrow">ESPACE PERSONNEL</p><h1>Mon budget</h1><p>Une vision claire de vos finances, mois après mois.</p></div><label class="month">Mois sélectionné<input type="month" id="month" required></label></section>
+<section class="metrics" aria-label="Résumé du mois">
+<article class="metric balance"><span>Solde du mois</span><strong id="balance">0,00 €</strong><small>Revenus − dépenses</small></article>
+<article class="metric"><span>Revenus</span><strong id="income" class="positive">0,00 €</strong><small id="income-count">0 opération</small></article>
+<article class="metric"><span>Dépenses</span><strong id="expenses" class="negative">0,00 €</strong><small id="expense-count">0 opération</small></article>
+<article class="metric"><span>Taux d'épargne</span><strong id="saving">—</strong><small>Part des revenus conservée</small></article>
+</section>
+<div class="columns">
+<section class="panel"><div class="section-head"><div><p class="eyebrow">SAISIE</p><h2 id="form-title">Nouvelle opération</h2></div></div>
+<form id="transaction-form">
+<label>Type<select id="type"><option value="expense">Dépense</option><option value="income">Revenu</option></select></label>
+<div class="fields"><label>Montant (€)<input id="amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" placeholder="0,00" required></label><label>Date<input id="date" type="date" required></label></div>
+<label>Catégorie<select id="category" required></select></label>
+<label>Libellé<input id="description" maxlength="120" placeholder="Courses, salaire…" required></label>
+<div class="actions"><button id="save-transaction">Ajouter l'opération</button><button id="cancel-edit" class="secondary" type="button" hidden>Annuler</button></div>
+</form>
+</section>
+<section class="panel"><p class="eyebrow">RÉPARTITION</p><h2>Où va mon argent ?</h2><p class="muted">Dépenses par catégorie, pour le mois sélectionné.</p><div id="breakdown" class="bars"></div></section>
+</div>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">OBJECTIFS</p><h2>Budgets mensuels</h2><p class="muted">Fixez des plafonds pour chaque catégorie de dépenses.</p></div></div>
+<form id="budget-form" class="inline-form"><label>Catégorie<select id="budget-category"></select></label><label>Plafond (€)<input type="number" id="budget-amount" min="0.01" max="100000000" step="0.01" required></label><button>Enregistrer</button></form>
+<div id="budgets" class="bars"></div>
+</section>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">HISTORIQUE</p><h2>Mes opérations</h2></div><button id="csv" type="button" class="secondary">Exporter CSV</button></div>
+<div class="filters"><label>Rechercher<input id="search" type="search" placeholder="Libellé ou catégorie"></label><label>Type<select id="filter"><option value="all">Toutes</option><option value="expense">Dépenses</option><option value="income">Revenus</option></select></label></div>
+<p id="results" class="muted"></p><div class="table-wrap"><table><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="right">Montant</th><th>Actions</th></tr></thead><tbody id="transactions"></tbody></table></div></section>
+<section class="panel backup"><div><p class="eyebrow">CONFIDENTIALITÉ</p><h2>Mes données</h2><p class="muted">Les données restent sur cet appareil, sans compte. Sauvegardez-les régulièrement.</p></div><div class="actions"><button id="export" class="secondary" type="button">Sauvegarder JSON</button><button id="import" class="secondary" type="button">Restaurer JSON</button><input id="file" type="file" accept=".json,application/json" hidden><button id="reset" type="button" class="danger">Effacer les données</button></div></section>
+<p id="notice" role="status" aria-live="polite"></p>
+</main><footer>Funds Manager · v0.1 · Sans API externe · Données locales uniquement</footer>
+</body></html>
