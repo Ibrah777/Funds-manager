@@ -43,3 +43,7 @@ Calendrier financier mensuel, échéances manuelles avec statut réalisé, proje
 ## Version 0.6 — espace privé facultatif
 
 Backend Node.js 24 avec SQLite, comptes et sessions, sauvegardes financières AES-256-GCM, séparation des utilisateurs, contrôle de révision et suppression du compte. Le mode statique reste utilisable sans serveur ; aucune sauvegarde n'est envoyée automatiquement. Voir [le guide de déploiement et les limites](docs/backend.md). Ce prototype n'est pas audité et ne doit pas recevoir de données bancaires réelles avant validation. Pas encore d'intégration Open Banking.
+
+## Version 0.7 — Open Banking sandbox
+
+Premier connecteur Powens avec consentement hébergé, retour vérifié, jetons chiffrés, lecture des comptes courants EUR et opérations comptabilisées, dédoublonnage et suppression de l'utilisateur de test. Données de démonstration isolées du budget. Aucun accès bancaire réel ; le mode statique reste utilisable. Configuration et limites : [guide sandbox](docs/banking-sandbox.md).

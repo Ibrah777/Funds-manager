@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createBanking,BankError } from './banking.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, createCipheriv, createDecipheriv, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -7,7 +8,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const derive=promisify(scrypt), LIMIT=2*1024*1024, SESSION_MS=43200000;
-const files=['index.html','style.css','app.js','bank-import.js','analytics.js','wealth.js','planner.js','cloud.js','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
+const files=['index.html','style.css','app.js','bank-import.js','analytics.js','wealth.js','planner.js','cloud.js','banking.js','bank-callback.html','bank-callback.js','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
 const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',webmanifest:'application/manifest+json',svg:'image/svg+xml',png:'image/png'};
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const validPassword=p=>typeof p==='string'&&p.length>=12&&Buffer.byteLength(p)<=256;
@@ -36,7 +37,7 @@ async function body(req){
  for await(const chunk of req){size+=chunk.length;if(size>LIMIT)fail(413,'Requête trop volumineuse.');chunks.push(chunk);}
  try{const x=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!x||typeof x!=='object'||Array.isArray(x))throw Error();return x;}catch{fail(400,'JSON invalide.');}
 }
-export function createServer({origin,key,dataDir,registration=false}){
+export function createServer({origin,key,dataDir,registration=false,bankConfig=null,bankFetch=fetch}){
  const url=new URL(origin);
  if(url.origin!==origin||!(url.protocol==='https:'||(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname))))throw Error('APP_ORIGIN doit être une origine HTTPS, ou localhost en développement.');
  if(!Buffer.isBuffer(key)||key.length!==32)throw Error('Clé AES de 32 octets requise.');
@@ -48,6 +49,7 @@ export function createServer({origin,key,dataDir,registration=false}){
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
  CREATE TABLE IF NOT EXISTS backups(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,revision INTEGER NOT NULL,updated TEXT NOT NULL,payload BLOB);`);
+ const banking=createBanking({db,key,origin,encrypt,decrypt,config:bankConfig,fetcher:bankFetch});
  const buckets=new Map();let authActive=0;
  function rate(label,limit){
   const now=Date.now();if(buckets.size>10000){for(const [k,v] of buckets)if(v.until<=now)buckets.delete(k);if(buckets.size>10000)fail(429,'Trop de requêtes.');}
@@ -102,6 +104,7 @@ export function createServer({origin,key,dataDir,registration=false}){
    if(path==='/api/session'){send(res,200,{service:'funds-manager',username:session(req)?.username||null,registration});return;}
    if(path==='/api/logout'){const token=tokenFrom(req);if(token)db.prepare('DELETE FROM sessions WHERE token=?').run(token);cookie(res,'',0);send(res,200,{ok:true});return;}
    const u=session(req);if(!u)fail(401,'Connexion requise.');
+   if(path.startsWith('/api/bank/')){rate('bank:'+u.id,12);send(res,200,await banking.dispatch(u.id,path.slice('/api/bank/'.length),input));return;}
    const getBackup=()=>db.prepare('SELECT revision,updated,payload FROM backups WHERE user_id=?').get(u.id);
    if(path==='/api/backup/status'){const row=getBackup();send(res,200,{revision:row?.revision||0,updated:row?.payload?row.updated:null,exists:!!row?.payload});return;}
    if(path==='/api/backup/read'){const row=getBackup();if(!row?.payload)fail(404,'Aucune sauvegarde.');send(res,200,{revision:row.revision,data:decrypt(key,u.id,row.revision,row.payload)});return;}
@@ -119,11 +122,12 @@ export function createServer({origin,key,dataDir,registration=false}){
     authActive++;try{
      const user=db.prepare('SELECT * FROM users WHERE id=?').get(u.id);
      if(!user||!timingSafeEqual(await passwordHash(input.password,Buffer.from(user.salt)),Buffer.from(user.password)))fail(401,'Mot de passe incorrect.');
+     if(banking.has(u.id))fail(409,'Supprimez d’abord votre connexion bancaire de test.');
      db.prepare('DELETE FROM users WHERE id=?').run(u.id);cookie(res,'',0);send(res,200,{ok:true});return;
     }finally{authActive--;}
    }
    fail(404,'Introuvable.');
-  }catch(e){if(!res.headersSent)send(res,e instanceof HttpError?e.status:500,e instanceof HttpError?{error:e.message}:{error:'Erreur serveur.'});else res.end();}
+  }catch(e){if(!res.headersSent)send(res,e instanceof HttpError||e instanceof BankError?e.status:500,e instanceof HttpError||e instanceof BankError?{error:e.message}:{error:'Erreur serveur.'});else res.end();}
  });
  server.requestTimeout=30000;server.headersTimeout=10000;server.maxHeadersCount=60;
  server.on('close',()=>db.close());return server;
@@ -132,5 +136,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const keyText=process.env.FUNDS_KEY||'';
  if(!/^[a-fA-F0-9]{64}$/.test(keyText))throw Error('FUNDS_KEY : 64 caractères hexadécimaux requis.');
  const port=Number(process.env.PORT||8787),origin=process.env.APP_ORIGIN||'http://localhost:'+port;
- createServer({origin,key:Buffer.from(keyText,'hex'),dataDir:resolve(process.env.DATA_DIR||'./data'),registration:process.env.ALLOW_REGISTRATION==='true'}).listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Funds Manager listening on '+origin));
+ createServer({origin,key:Buffer.from(keyText,'hex'),dataDir:resolve(process.env.DATA_DIR||'./data'),registration:process.env.ALLOW_REGISTRATION==='true',bankConfig:{domain:process.env.POWENS_DOMAIN,clientId:process.env.POWENS_CLIENT_ID,clientSecret:process.env.POWENS_CLIENT_SECRET,connectorIds:process.env.POWENS_TEST_CONNECTOR_IDS}}).listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Funds Manager listening on '+origin));
 }

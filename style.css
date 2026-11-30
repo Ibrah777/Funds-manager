@@ -32,3 +32,5 @@ h3{font-size:15px;margin:26px 0 7px;font-weight:700;letter-spacing:-.02em}
 @media(max-width:800px){.sim-grid{grid-template-columns:1fr}.cal-day,.cal-head{padding:4px}.cal-day{min-height:58px}.cal-day small{font-size:9px}.cal-day button{font-size:10px;padding:1px 3px}}
 
 #cloud-auth{padding:10px 0}#cloud-status{min-height:1.5em;color:var(--muted)}#cloud-status.error{color:var(--red)}#cloud-controls .actions{margin:12px 0}#cloud-identity{font-weight:650}
+
+#bank-sync-status{min-height:1.5em;color:var(--muted)}#bank-sync-status.error{color:var(--red)}#bank-sync .actions{margin:16px 0}.callback-page main{margin:40px auto;max-width:560px}.callback-page .panel{padding:24px}

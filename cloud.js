@@ -8,10 +8,10 @@
   if(!(response.headers.get("content-type")||"").includes("application/json"))throw Error("Serveur Funds Manager indisponible. Le mode local reste utilisable.");
   const result=await response.json();if(!response.ok)throw Error(result.error||"Requête impossible.");return result;
  }
- function signedOut(){revision=null;get("cloud-controls").hidden=true;get("cloud-auth").hidden=false;get("cloud-password").value="";}
+ function signedOut(){window.dispatchEvent(new Event("funds-session-change"));revision=null;get("cloud-controls").hidden=true;get("cloud-auth").hidden=false;get("cloud-password").value="";}
  function displayBackup(info){revision=info.revision;get("cloud-backup-state").textContent=info.exists?"Dernière sauvegarde : "+new Date(info.updated).toLocaleString("fr-FR"):"Aucune sauvegarde serveur.";}
  async function check(){
-  const s=await api("session");if(s.service!=="funds-manager")throw Error("Serveur incompatible.");
+  const s=await api("session");window.dispatchEvent(new Event("funds-session-change"));if(s.service!=="funds-manager")throw Error("Serveur incompatible.");
   get("cloud-register").hidden=!s.registration;get("cloud-auth").hidden=!!s.username;get("cloud-controls").hidden=!s.username;revision=null;
   if(s.username){get("cloud-identity").textContent="Connecté : "+s.username;displayBackup(await api("backup/status"));}
   status(s.username?"Session active.":"Serveur disponible. Connectez-vous ou restez en mode local.");
