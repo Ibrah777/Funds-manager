@@ -27,3 +27,7 @@ Les clés sandbox, la configuration du client et le parcours externe n'ont pas e
 - https://docs.powens.com/api-reference/products/data-aggregation/bank-accounts
 - https://docs.powens.com/api-reference/products/data-aggregation/bank-transactions
 - https://docs.powens.com/api-reference/user-connections/users
+
+## Mise à jour v0.12
+
+Les actualisations explicites enregistrent un index chiffré des identifiants et empreintes des opérations normalisées, lié à l'utilisateur fournisseur. Pas de libellés, montants ni relevés complets dans cet index. La comparaison indique les nouvelles opérations, modifications, opérations inchangées et non retrouvées. Une absence n'est pas une suppression : les fenêtres historiques peuvent varier. L'index n'est pas avancé si une connexion signale un état non nul ; la suppression réussie de l'utilisateur sandbox supprime l'index par cascade. Pas de tâche automatique ni webhook ; un flux de test complet avec le fournisseur reste nécessaire.

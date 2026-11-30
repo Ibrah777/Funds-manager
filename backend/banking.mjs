@@ -19,11 +19,19 @@ export function allowedPage(base,href,path){
  if(u.origin!==new URL(base).origin||u.pathname!==path||u.username||u.password||u.hash)throw Error('Pagination fournisseur inattendue.');
  return u.href;
 }
+export function compareBankSnapshots(previous,current){
+ const before=new Map((previous||[]).map(t=>[t.id,t.signature])),after=new Map(current.map(t=>[t.id,t.signature]));
+ let added=0,changed=0,unchanged=0,missing=0;
+ for(const [id,sig] of after){if(!before.has(id))added++;else if(before.get(id)!==sig)changed++;else unchanged++;}
+ for(const id of before.keys())if(!after.has(id))missing++;
+ return {initial:previous===null,added,changed,unchanged,missing};
+}
 const digest=x=>createHash('sha256').update(x).digest('hex');
 export class BankError extends Error{constructor(status,message){super(message);this.status=status;}}
 const stop=(status,message)=>{throw new BankError(status,message);};
 export function createBanking({db,key,origin,encrypt,decrypt,config,fetcher=fetch}){
  db.exec(`CREATE TABLE IF NOT EXISTS bank_sandbox(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,payload BLOB NOT NULL,state_hash TEXT,expires INTEGER);`);
+ db.exec('CREATE TABLE IF NOT EXISTS bank_snapshot_index(user_id TEXT PRIMARY KEY REFERENCES bank_sandbox(user_id) ON DELETE CASCADE,payload BLOB NOT NULL);');
  const base=config?.domain&&/^[a-z0-9][a-z0-9-]*-sandbox\.biapi\.pro$/.test(config.domain)?'https://'+config.domain+'/2.0/':null;
  const enabled=!!(base&&/^\d+$/.test(String(config.clientId||''))&&config.clientSecret&&/^\d+(,\d+)*$/.test(config.connectorIds||''));
  const busy=new Set(),read=id=>db.prepare('SELECT * FROM bank_sandbox WHERE user_id=?').get(id);
@@ -91,7 +99,16 @@ export function createBanking({db,key,origin,encrypt,decrypt,config,fetcher=fetc
     if(!permitted.length)return {accounts:[],transactions:[],ignored:{accounts:0,transactions:0},connections:[],readAt:new Date().toISOString()};
     const ids=new Set(permitted.map(c=>c.id)),accounts=await call('users/me/accounts',token);
     if(!Array.isArray(accounts?.accounts))stop(502,'Liste de comptes invalide.');
-    return {...normalizeSnapshot(accounts.accounts.filter(a=>ids.has(a.id_connection)),await listTransactions(token)),connections:permitted.map(c=>({id:c.id,state:c.state??null})),readAt:new Date().toISOString()};
+    const snapshot=normalizeSnapshot(accounts.accounts.filter(a=>ids.has(a.id_connection)),await listTransactions(token));
+    const readAt=new Date().toISOString(),connections=permitted.map(c=>({id:c.id,state:c.state??null}));
+    // Do not advance baseline if the provider reports an unhealthy connection.
+    const previous=db.prepare('SELECT payload FROM bank_snapshot_index WHERE user_id=?').get(id);
+    const old=previous?decrypt(key,'bank-index:'+id,1,previous.payload):null;
+    const current=snapshot.transactions.map(t=>({id:t.id,signature:digest(JSON.stringify([t.accountId,t.date,t.cents,t.description]))}));
+    const healthy=connections.every(c=>c.state===null);
+    const changes=healthy?{...compareBankSnapshots(old?.rows??null,current),previousReadAt:old?.readAt??null}:null;
+    if(healthy)db.prepare('INSERT INTO bank_snapshot_index VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload').run(id,encrypt(key,'bank-index:'+id,1,{rows:current,readAt}));
+    return {...snapshot,connections,readAt,changes};
    }
    if(action==='disconnect'){
     await call('users/me',token,'DELETE');

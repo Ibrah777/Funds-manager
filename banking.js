@@ -25,6 +25,7 @@
   for(const a of data.accounts){const row=el("div",undefined,"ledger-row"),label=el("div");label.append(el("strong",a.name),el("small",a.updated?"Mise à jour fournisseur : "+a.updated:"Date du solde inconnue"));row.append(label,el("strong",a.cents===null?"—":money(a.cents),"ledger-amount"));accounts.append(row);}
   for(const t of data.transactions.slice(0,500)){const row=el("tr");row.append(el("td",t.date),el("td",t.description),el("td",names.get(t.accountId)||"Compte"),el("td",money(t.cents),"right "+(t.cents<0?"negative":"positive")));table.append(row);}
   get("bank-sync-meta").textContent=data.accounts.length+" compte(s) EUR · "+data.transactions.length+" opération(s) comptabilisée(s) · affichage limité à 500 · lecture "+new Date(data.readAt).toLocaleString("fr-FR")+" · "+data.ignored.transactions+" ligne(s) exclue(s).";
+  const c=data.changes;get("bank-sync-diff").textContent=c?(c.initial?"Première lecture de référence : "+c.added+" opération(s).":c.added+" nouvelle(s) · "+c.changed+" modifiée(s) · "+c.unchanged+" inchangée(s) · "+c.missing+" non retrouvée(s), sans suppression automatique."):"Comparaison indisponible : aucune référence mise à jour."; 
   get("bank-sync-results").hidden=false;
   message(data.connections.some(c=>c.state!==null)?"Une connexion requiert une action ou n’est pas à jour. Les données peuvent être anciennes.":data.accounts.length?"Données de démonstration récupérées.":"Aucun compte de test disponible ; la synchronisation initiale peut être en cours.");
  }));

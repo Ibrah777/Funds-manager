@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {compareBankSnapshots} from '../backend/banking.mjs';
+test('first read has no previous history',()=>assert.deepEqual(compareBankSnapshots(null,[{id:'a',signature:'x'}]),{initial:true,added:1,changed:0,unchanged:0,missing:0}));
+test('distinguish added, changed, unchanged and missing without deleting',()=>assert.deepEqual(compareBankSnapshots([{id:'a',signature:'old'},{id:'b',signature:'same'},{id:'c',signature:'lost'}],[{id:'a',signature:'new'},{id:'b',signature:'same'},{id:'d',signature:'new'}]),{initial:false,added:1,changed:1,unchanged:1,missing:1}));

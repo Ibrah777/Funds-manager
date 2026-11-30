@@ -70,3 +70,5 @@ button.recent-row{width:100%;background:transparent;color:var(--ink);border:0;bo
 }
 
 #notice{pointer-events:none}.vault-locked .topbar,.vault-locked .workspace-nav,.vault-locked main,.vault-locked footer,.vault-locked .skip-link{visibility:hidden!important}.vault-gate{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:24px}.vault-gate .panel{width:min(100%,420px);padding:26px}.vault-gate h1{font-size:30px}.vault-gate img{width:44px;height:44px;margin-bottom:12px}.vault-gate #vault-status{overflow-wrap:anywhere;min-height:32px}.vault-gate input{font-size:16px}
+
+#reconciliation{grid-column:1/-1}.reconcile-item{border-top:1px solid var(--line);padding:14px 0}.reconcile-item h3{margin:0 0 8px;font-size:15px}.reconcile-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0}.reconcile-line strong{overflow-wrap:anywhere}.reconcile-line small{display:block;color:var(--muted);font-size:12px}.reconcile-item button{margin-top:8px}.reconcile-item p{margin:8px 0}

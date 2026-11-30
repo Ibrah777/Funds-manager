@@ -71,3 +71,7 @@ Historique réorganisé en liste sur petit écran sans défilement horizontal du
 ## Version 0.11 — coffre mobile
 
 Coffre chiffré par phrase secrète au démarrage natif, migration vérifiée, verrou manuel et automatique, masquage en arrière-plan. Le web conserve son mode local. Biométrie et tests sur appareils réels non réalisés. Voir [coffre mobile](docs/vault.md). Test : npm run test:vault après npm install. Correction supplémentaire : le message de statut ne bloque plus les clics.
+
+## Version 0.12 — rapprochement des opérations
+
+Suggestions locales de virements internes (montant identique, comptes distincts, libellé de virement, 3 jours maximum, correspondance mutuellement unique), remboursements complets (même compte, montant et commerçant, 60 jours maximum, libellé explicite), opérations similaires à examiner. Confirmation obligatoire, aucune suppression automatique. Le remboursement reste une entrée de trésorerie brute distinctement signalée. Les sauvegardes antérieures restent lisibles. Le sandbox compare les empreintes des opérations entre lectures manuelles, index chiffré isolé par utilisateur. Aucun accès bancaire réel, synchronisation en arrière-plan ni rapprochement automatique entre le sandbox et le budget local.

@@ -16,14 +16,14 @@ function validate(data) {
   if (!data || data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.budgets) || data.transactions.length > 50000 || data.budgets.length > 10000) throw Error("Format de sauvegarde invalide.");
   const ids = new Set(), keys = new Set();
   for (const t of data.transactions) {
-    if (!t || typeof t.id !== "string" || !t.id || t.id.length > 100 || ids.has(t.id) || !["expense","income"].includes(t.type) || !categories[t.type].includes(t.category) || !validDate(t.date) || !validCents(t.cents) || (t.transfer !== undefined && typeof t.transfer !== "boolean") || (t.account !== undefined && (typeof t.account !== "string" || !t.account.trim() || t.account.length > 60)) || typeof t.description !== "string" || !t.description.trim() || t.description.length > 120) throw Error("Opération invalide.");
+    if (!t || typeof t.id !== "string" || !t.id || t.id.length > 100 || ids.has(t.id) || !["expense","income"].includes(t.type) || !categories[t.type].includes(t.category) || !validDate(t.date) || !validCents(t.cents) || (t.transfer !== undefined && typeof t.transfer !== "boolean") || (t.refund !== undefined && typeof t.refund !== "boolean") || (t.refund===true&&(t.type!=="income"||t.transfer===true)) || (t.account !== undefined && (typeof t.account !== "string" || !t.account.trim() || t.account.length > 60)) || typeof t.description !== "string" || !t.description.trim() || t.description.length > 120) throw Error("Opération invalide.");
     ids.add(t.id);
   }
   for (const b of data.budgets) {
     if (!b || !validMonth(b.month) || !categories.expense.includes(b.category) || !validCents(b.cents) || keys.has(b.month + "|" + b.category)) throw Error("Budget invalide.");
     keys.add(b.month + "|" + b.category);
   }
-  return {version:1,...validateWealth(data),schedule:validateSchedule(data),transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
+  return {version:1,...validateWealth(data),schedule:validateSchedule(data),transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer,refund})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true,refund:refund===true})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
 }
 let state = empty(), editing = null, loadProblem = false, historyPage=0;
 const PAGE_SIZE=50;
@@ -54,14 +54,14 @@ function bar(parent,label,value,ratio,over=false,note="",remove=null){
 }
 function filtered(){
   const q=$("search").value.trim().toLocaleLowerCase("fr"), type=$("filter").value;
-  return monthly().filter(t=>(type==="all"||(type==="transfer"?t.transfer:!t.transfer&&t.type===type))&&(!q||(t.description+" "+t.category).toLocaleLowerCase("fr").includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  return monthly().filter(t=>(type==="all"||(type==="transfer"?t.transfer:type==="refund"?t.refund:!t.transfer&&t.type===type))&&(!q||(t.description+" "+t.category).toLocaleLowerCase("fr").includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
 }
 function render(){
   refreshAccounts();
   const rows=monthly(), income=rows.filter(t=>t.type==="income"&&!t.transfer), expenses=rows.filter(t=>t.type==="expense"&&!t.transfer);
   const sum=rows=>rows.reduce((s,t)=>s+t.cents,0), i=sum(income), e=sum(expenses);
   $("balance").textContent=money(i-e);$("income").textContent=money(i);$("expenses").textContent=money(e);
-  $("income-count").textContent=income.length+" opération(s)";$("expense-count").textContent=expenses.length+" opération(s)";
+  $("income-count").textContent=income.length+" entrée(s)";const refunds=income.filter(t=>t.refund);$("refund-total").textContent=refunds.length?"Dont remboursements : "+money(sum(refunds)):"";$("expense-count").textContent=expenses.length+" opération(s)";
   $("saving").textContent=i?new Intl.NumberFormat("fr-FR",{style:"percent",maximumFractionDigits:1}).format((i-e)/i):"—";
   const totals=spendByCategory(rows), breakdown=$("breakdown");breakdown.replaceChildren();
   if(!e)breakdown.append(el("p","Aucune dépense ce mois-ci.","empty"));
@@ -79,6 +79,7 @@ function render(){
   renderPlanner();
   renderHistory();
   renderRecent();
+  renderReconciliation();
 }
 function renderHistory(){
   const visible=filtered(), tbody=$("transactions");tbody.replaceChildren();
@@ -89,20 +90,22 @@ function renderHistory(){
   if(!visible.length){const tr=el("tr"),td=el("td","Aucune opération à afficher.","muted");td.colSpan=6;tr.append(td);tbody.append(tr);}
   for(const t of visible.slice(historyPage*PAGE_SIZE,(historyPage+1)*PAGE_SIZE)){
     const tr=el("tr"), buttons=el("td");
-    tr.append(el("td",t.date.split("-").reverse().join("/")),el("td",t.description),el("td",accountOf(t)),el("td",t.transfer?"Transfert interne":t.category,t.transfer?"transfer-label":undefined),el("td",(t.type==="income"?"+":"−")+money(t.cents),"right "+(t.type==="income"?"positive":"negative")));
+    tr.append(el("td",t.date.split("-").reverse().join("/")),el("td",t.description),el("td",accountOf(t)),el("td",t.transfer?"Transfert interne":t.refund?"Remboursement":t.category,t.transfer?"transfer-label":undefined),el("td",(t.type==="income"?"+":"−")+money(t.cents),"right "+(t.type==="income"?"positive":"negative")));
     buttons.append(action("Modifier",()=>edit(t)),action("Supprimer",()=>{if(confirm("Supprimer cette opération ?")){if(save({...state,transactions:state.transactions.filter(x=>x.id!==t.id)},"Opération supprimée.")&&editing===t.id)resetForm();}},"danger"));tr.append(buttons);const labels=["Date","Libellé","Compte","Catégorie","Montant","Actions"];[...tr.cells].forEach((cell,i)=>cell.dataset.label=labels[i]);tr.classList.add("transaction-row");tbody.append(tr);
   }
 }
-function resetForm(){editing=null;$("transaction-form").reset();$("type").value="expense";options($("category"),categories.expense);$("account").value=$("account-filter").value||"Principal";$("date").value=month()===dateLocal().slice(0,7)?dateLocal():month()+"-01";$("form-title").textContent="Nouvelle opération";$("save-transaction").textContent="Ajouter l'opération";$("cancel-edit").hidden=true;}
-function edit(t){if(routeFor(location.hash)!=="operations"){location.hash="transaction-entry";showWorkspace("#transaction-entry");}editing=t.id;$("transfer").checked=!!t.transfer;$("account").value=accountOf(t);$("type").value=t.type;options($("category"),categories[t.type]);$("category").value=t.category;$("amount").value=(t.cents/100).toFixed(2);$("date").value=t.date;$("description").value=t.description;$("form-title").textContent="Modifier l'opération";$("save-transaction").textContent="Enregistrer";$("cancel-edit").hidden=false;$("transaction-form").scrollIntoView({block:"center"});$("amount").focus();}
+function resetForm(){editing=null;$("transaction-form").reset();$("type").value="expense";syncRefundField();options($("category"),categories.expense);$("account").value=$("account-filter").value||"Principal";$("date").value=month()===dateLocal().slice(0,7)?dateLocal():month()+"-01";$("form-title").textContent="Nouvelle opération";$("save-transaction").textContent="Ajouter l'opération";$("cancel-edit").hidden=true;}
+function edit(t){if(routeFor(location.hash)!=="operations"){location.hash="transaction-entry";showWorkspace("#transaction-entry");}editing=t.id;$("transfer").checked=!!t.transfer;$("account").value=accountOf(t);$("type").value=t.type;$("refund").checked=!!t.refund;syncRefundField();options($("category"),categories[t.type]);$("category").value=t.category;$("amount").value=(t.cents/100).toFixed(2);$("date").value=t.date;$("description").value=t.description;$("form-title").textContent="Modifier l'opération";$("save-transaction").textContent="Enregistrer";$("cancel-edit").hidden=false;$("transaction-form").scrollIntoView({block:"center"});$("amount").focus();}
 $("month").value=dateLocal().slice(0,7); options($("budget-category"),categories.expense);resetForm();
 $("month").addEventListener("change",()=>{if(!validMonth(month()))$("month").value=dateLocal().slice(0,7);historyPage=0;resetForm();render();});
-$("type").addEventListener("change",()=>options($("category"),categories[$("type").value]));
+function syncRefundField(){const visible=$("type").value==="income"&&!$("transfer").checked;$("refund-label").hidden=!visible;if(!visible)$("refund").checked=false;}
+$("type").addEventListener("change",()=>{options($("category"),categories[$("type").value]);syncRefundField();});
+$("transfer").addEventListener("change",syncRefundField);
 $("cancel-edit").addEventListener("click",resetForm);
 $("transaction-form").addEventListener("submit",event=>{
   event.preventDefault();const cents=amount("amount"),description=$("description").value.trim(),date=$("date").value,account=$("account").value.trim();
   if(!validCents(cents)||!description||!validDate(date)||!account||account.length>60){notice("Vérifiez le montant, la date et le libellé.",true);return;}
-  const t={id:editing||crypto.randomUUID(),type:$("type").value,category:$("category").value,date,cents,description,account,transfer:$("transfer").checked};
+  const t={id:editing||crypto.randomUUID(),type:$("type").value,category:$("category").value,date,cents,description,account,transfer:$("transfer").checked,refund:$("refund").checked};
   const next=editing?state.transactions.map(x=>x.id===editing?t:x):[...state.transactions,t];
   if(save({...state,transactions:next},editing?"Opération modifiée.":"Opération ajoutée.")){$("month").value=date.slice(0,7);resetForm();render();}
 });
@@ -116,7 +119,7 @@ $("account-filter").addEventListener("change",()=>{historyPage=0;resetForm();ren
 $("history-prev").addEventListener("click",()=>{historyPage--;renderHistory();});$("history-next").addEventListener("click",()=>{historyPage++;renderHistory();});
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type})),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function csvCell(value){let s=String(value);if(/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
-$("csv").addEventListener("click",()=>{const lines=[["Date","Type","Compte","Catégorie","Libellé","Montant EUR","Transfert interne"].map(csvCell).join(";")];for(const t of filtered())lines.push([t.date,t.type==="income"?"Revenu":"Dépense",accountOf(t),t.category,t.description].map(csvCell).concat([(t.type==="expense"?"-":"")+(t.cents/100).toFixed(2).replace(".",","),t.transfer?"Oui":"Non"]).join(";"));download("funds-"+month()+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Export CSV préparé.");});
+$("csv").addEventListener("click",()=>{const lines=[["Date","Type","Compte","Catégorie","Libellé","Montant EUR","Transfert interne","Remboursement"].map(csvCell).join(";")];for(const t of filtered())lines.push([t.date,t.type==="income"?"Revenu":"Dépense",accountOf(t),t.category,t.description].map(csvCell).concat([(t.type==="expense"?"-":"")+(t.cents/100).toFixed(2).replace(".",","),t.transfer?"Oui":"Non",t.refund?"Oui":"Non"]).join(";"));download("funds-"+month()+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Export CSV préparé.");});
 $("export").addEventListener("click",()=>{if(loadProblem)return notice("Les données locales sont illisibles. Restaurez une sauvegarde valide.",true);download("funds-backup-"+dateLocal()+".json",JSON.stringify(state,null,2),"application/json");notice("Sauvegarde préparée.");});
 $("import").addEventListener("click",()=>$("file").click());
 $("file").addEventListener("change",async()=>{const file=$("file").files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error("Fichier trop volumineux.");const data=validate(JSON.parse(await file.text()));if(confirm("Remplacer toutes les données locales par cette sauvegarde ?")&&save(data,"Sauvegarde restaurée.",true))resetAllEditors();}catch(e){notice("Import impossible : "+e.message,true);}finally{$("file").value="";}});
@@ -185,10 +188,10 @@ function renderAnalytics(){
   }
 }
 
-const workspaceViews={"overview":{"title":"Vue d’ensemble","description":"L’essentiel de vos finances pour la période choisie.","sections":[".metrics","#analytics","#spending","#recent"]},"operations":{"title":"Transactions","description":"Enregistrez, recherchez et corrigez vos mouvements.","sections":["#transaction-entry","#operations"]},"banking":{"title":"Comptes et imports","description":"Importez vos relevés et gérez les connexions de démonstration disponibles.","sections":["#banking","#bank-sync"]},"wealth":{"title":"Patrimoine","description":"Soldes déclarés, actifs, dettes et objectifs d’épargne.","sections":["#wealth","#goals"]},"planning":{"title":"Planification","description":"Budgets, échéances, dépenses récurrentes et simulations.","sections":["#planning","#calendar","#subscriptions","#simulators"]},"data":{"title":"Paramètres","description":"Préférences, sauvegardes et confidentialité de vos données.","sections":["#data","#cloud","#mobile-settings"]}};
+const workspaceViews={"overview":{"title":"Vue d’ensemble","description":"L’essentiel de vos finances pour la période choisie.","sections":[".metrics","#analytics","#spending","#recent"]},"operations":{"title":"Transactions","description":"Enregistrez, recherchez et corrigez vos mouvements.","sections":["#transaction-entry","#operations","#reconciliation"]},"banking":{"title":"Comptes et imports","description":"Importez vos relevés et gérez les connexions de démonstration disponibles.","sections":["#banking","#bank-sync"]},"wealth":{"title":"Patrimoine","description":"Soldes déclarés, actifs, dettes et objectifs d’épargne.","sections":["#wealth","#goals"]},"planning":{"title":"Planification","description":"Budgets, échéances, dépenses récurrentes et simulations.","sections":["#planning","#calendar","#subscriptions","#simulators"]},"data":{"title":"Paramètres","description":"Préférences, sauvegardes et confidentialité de vos données.","sections":["#data","#cloud","#mobile-settings"]}};
 function routeFor(hash){
  const id=String(hash||"").replace(/^#/,"");
- const aliases={analytics:"overview",spending:"overview",recent:"overview",subscriptions:"planning",calendar:"planning",simulators:"planning","bank-sync":"banking",goals:"wealth",cloud:"data","mobile-settings":"data","transaction-entry":"operations"};
+ const aliases={reconciliation:"operations",analytics:"overview",spending:"overview",recent:"overview",subscriptions:"planning",calendar:"planning",simulators:"planning","bank-sync":"banking",goals:"wealth",cloud:"data","mobile-settings":"data","transaction-entry":"operations"};
  return ["overview","operations","banking","wealth","planning","data"].includes(id)?id:(Object.hasOwn(aliases,id)?aliases[id]:"overview");
 }
 function showWorkspace(hash=location.hash,scroll=false){
@@ -217,7 +220,7 @@ function renderRecent(){
  if(!rows.length){host.append(el("p","Aucune opération pour la période sélectionnée. Ajoutez une opération ou importez un relevé.","empty"));return;}
  for(const t of rows){
   const item=el("button",undefined,"recent-row"),symbol=el("div",t.transfer?"↔":t.type==="income"?"↙":"↗","recent-symbol "+(t.type==="income"?"incoming":"outgoing")),label=el("div",undefined,"recent-label"),value=el("div",undefined,"recent-value");
-  symbol.setAttribute("aria-hidden","true");label.append(el("strong",t.description),el("small",accountOf(t)+" · "+(t.transfer?"Transfert interne":t.category)));
+  symbol.setAttribute("aria-hidden","true");label.append(el("strong",t.description),el("small",accountOf(t)+" · "+(t.transfer?"Transfert interne":t.refund?"Remboursement":t.category)));
   value.append(el("strong",(t.type==="income"?"+":"−")+money(t.cents),t.type==="income"?"positive":"negative"),el("small",displayDate(t.date)));
   item.type="button";item.setAttribute("aria-label","Modifier "+t.description+" du "+displayDate(t.date));item.addEventListener("click",()=>edit(t));item.append(symbol,label,value);host.append(item);
  }
@@ -348,5 +351,24 @@ $("loan-export").addEventListener("click",()=>{if(lastLoan)exportSimulation("ech
 $("savings-export").addEventListener("click",()=>{if(lastSavings)exportSimulation("projection-epargne.csv",["Mois","Valeur EUR","Versements EUR"],lastSavings.rows.map(x=>[x.month,x.value,x.contributed]));});
 
 function resetAllEditors(){historyPage=0;resetForm();for(const t of ["assets","debts","goals"])resetWealthForm(t);resetSchedule();invalidatePreview();bankData=null;bankFileGeneration++;$("bank-file").value="";$("bank-mapping").hidden=true;$("account-balance-form").reset();$("balance-date").value=dateLocal();render();}
+function renderReconciliation(){
+ const list=$("reconciliation-list"),items=reconciliationSuggestions(state.transactions,month()),byId=new Map(state.transactions.map(t=>[t.id,t]));
+ list.replaceChildren();$("reconciliation-summary").textContent=items.length?items.length+" suggestion(s), au maximum 200. Vérifiez les détails.":"Aucun rapprochement évident pour cette période.";
+ for(const item of items){
+  const row=el("article",undefined,"reconcile-item"),heading=el("h3",item.kind==="transfer"?"Virement interne possible":item.kind==="refund"?"Remboursement possible":"Opérations similaires ("+item.count+")");
+  row.append(heading);
+  for(const id of item.ids){const t=byId.get(id);if(!t)continue;const line=el("div",undefined,"reconcile-line"),label=el("div");label.append(el("strong",t.description),el("small",accountOf(t)+" · "+displayDate(t.date)));line.append(label,el("strong",(t.type==="expense"?"−":"+")+money(t.cents)));row.append(line);}
+  if(item.kind==="duplicate"){row.append(el("p","Vérifiez les opérations dans l’historique ; aucune suppression automatique.","muted small"));}
+  else{
+   row.append(action(item.kind==="transfer"?"Confirmer le virement":"Marquer le remboursement",()=>{
+    if(!reconciliationSuggestions(state.transactions,month()).some(x=>x.kind===item.kind&&x.ids.join("|")===item.ids.join("|")))return notice("La suggestion a changé. Vérifiez à nouveau.",true);
+    if(!confirm(item.kind==="transfer"?"Marquer les deux opérations comme transfert interne ? Les soldes des comptes ne changent pas.":"Marquer l’entrée comme remboursement ? Les flux bruts restent inchangés."))return;
+    const updated=state.transactions.map(t=>item.kind==="transfer"&&item.ids.includes(t.id)?{...t,transfer:true,refund:false}:item.kind==="refund"&&t.id===item.ids[0]?{...t,refund:true}:t);
+    if(save({...state,transactions:updated},"Rapprochement confirmé."))resetForm();
+   }));
+  }
+  list.append(row);
+ }
+}
 render();
 showWorkspace(location.hash);
