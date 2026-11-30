@@ -8,7 +8,7 @@ const get=id=>document.getElementById(id);
 if(Capacitor.isNativePlatform()){
  document.body.classList.add('native-app');
  get('mobile-settings').hidden=false;
- const nav=document.querySelector('.workspace-nav'),link=document.createElement('a');link.href='#mobile-settings';link.textContent='Mobile';nav?.append(link);
+ // Mobile settings are available in the shared Paramètres workspace.
  let queue=Promise.resolve(),enabled=false;
  try{enabled=localStorage.getItem('funds-reminders')==='yes';}catch{}
  const status=msg=>{get('mobile-reminders-status').textContent=msg;};

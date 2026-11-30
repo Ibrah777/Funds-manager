@@ -59,3 +59,7 @@ Historique paginé (50 opérations), recherche sans recalcul complet des analyse
 ## Prépublication — bêta publique 0.9
 
 La CI du commit af6a2f6 a validé les contrôles syntaxiques, tests Node, bundle mobile et parcours Chromium. La vitrine et le build de démonstration sont séparés du backend, avec données fictives et espace de stockage distinct. Voir [publication](docs/publication.md). La version 1.0, les binaires natifs signés et la connexion réelle aux banques restent en attente.
+
+## Version 0.10 — espaces de travail
+
+Six espaces indépendants : accueil, transactions, comptes, patrimoine, planification et paramètres. Navigation latérale sur ordinateur et barre inférieure sur mobile, activité récente, raccourcis d'ajout et d'import, filtres conservés entre écrans, compatibilité avec les anciens liens internes. Aucun changement de format des données. Démonstration publique et bundle natif utilisent la même interface. Les nouveaux tests Chromium couvrent le changement d'espace et la navigation mobile simulée ; la validation visuelle sur appareils réels reste à effectuer.
