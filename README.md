@@ -47,3 +47,7 @@ Backend Node.js 24 avec SQLite, comptes et sessions, sauvegardes financières AE
 ## Version 0.7 — Open Banking sandbox
 
 Premier connecteur Powens avec consentement hébergé, retour vérifié, jetons chiffrés, lecture des comptes courants EUR et opérations comptabilisées, dédoublonnage et suppression de l'utilisateur de test. Données de démonstration isolées du budget. Aucun accès bancaire réel ; le mode statique reste utilisable. Configuration et limites : [guide sandbox](docs/banking-sandbox.md).
+
+## Version 0.8 — applications mobiles
+
+Préparation Capacitor 8 pour Android et iOS, rappels locaux optionnels, export/restauration chiffrés .funds et mode natif hors ligne. Les projets natifs et binaires sont à générer ; aucun build ni test physique n'a encore été validé. Le stockage de travail non chiffré et la biométrie restent à traiter. Les connexions bancaires sont réservées au prototype web serveur. Voir [le guide mobile](docs/mobile.md).

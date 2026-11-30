@@ -34,3 +34,5 @@ h3{font-size:15px;margin:26px 0 7px;font-weight:700;letter-spacing:-.02em}
 #cloud-auth{padding:10px 0}#cloud-status{min-height:1.5em;color:var(--muted)}#cloud-status.error{color:var(--red)}#cloud-controls .actions{margin:12px 0}#cloud-identity{font-weight:650}
 
 #bank-sync-status{min-height:1.5em;color:var(--muted)}#bank-sync-status.error{color:var(--red)}#bank-sync .actions{margin:16px 0}.callback-page main{margin:40px auto;max-width:560px}.callback-page .panel{padding:24px}
+
+#mobile-settings .actions{margin:12px 0}#mobile-settings form{max-width:680px}#mobile-reminders-status,#mobile-backup-status{color:var(--muted);overflow-wrap:anywhere}body.native-app .topbar{padding-top:calc(12px + env(safe-area-inset-top,0px))}body.native-app footer{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}body.native-app .workspace-nav{top:0}body.native-app main{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}

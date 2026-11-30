@@ -5,3 +5,11 @@ data/
 .env
 .env.*
 node_modules/
+
+mobile-dist/
+android/
+ios/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision

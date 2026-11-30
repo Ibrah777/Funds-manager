@@ -1,0 +1,11 @@
+{
+  "appId": "com.fundsmanager.app",
+  "appName": "Funds Manager",
+  "webDir": "mobile-dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {}
+  }
+}

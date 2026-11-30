@@ -29,7 +29,7 @@ let state = empty(), editing = null, loadProblem = false;
 function notice(message, error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
 try { const stored=localStorage.getItem(KEY); if(stored) state=validate(JSON.parse(stored)); } catch(e){loadProblem=true;notice("Impossible de lire les données locales. Restaurez une sauvegarde JSON.",true);}
 function save(next, message) {
-  try { const checked=validate(next); localStorage.setItem(KEY,JSON.stringify(checked)); state=checked; loadProblem=false; render(); notice(message); return true; }
+  try { const checked=validate(next); localStorage.setItem(KEY,JSON.stringify(checked)); state=checked; loadProblem=false; render(); notice(message); window.dispatchEvent(new Event("funds-data-change")); return true; }
   catch(e){notice("Enregistrement impossible : "+e.message,true);return false;}
 }
 function options(select, values) { select.replaceChildren(...values.map(v=>new Option(v,v))); }
