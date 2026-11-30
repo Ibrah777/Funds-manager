@@ -67,3 +67,7 @@ Six espaces indépendants : accueil, transactions, comptes, patrimoine, planific
 ## Version 0.10.1 — expérience mobile et démonstration
 
 Historique réorganisé en liste sur petit écran sans défilement horizontal du tableau, accès direct à la modification depuis les opérations récentes, libellés accessibles de navigation et test Chromium dédié à la démonstration isolée. Le format des données n'est pas modifié. Les tests de la nouvelle version doivent être vérifiés dans Actions ; aucun appareil natif réel n'a encore été validé.
+
+## Version 0.11 — coffre mobile
+
+Coffre chiffré par phrase secrète au démarrage natif, migration vérifiée, verrou manuel et automatique, masquage en arrière-plan. Le web conserve son mode local. Biométrie et tests sur appareils réels non réalisés. Voir [coffre mobile](docs/vault.md). Test : npm run test:vault après npm install. Correction supplémentaire : le message de statut ne bloque plus les clics.

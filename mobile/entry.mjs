@@ -4,8 +4,13 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { reminderPlan } from './reminders.mjs';
 import { sealBackup,openBackup } from './backup.mjs';
+import { startVault } from './vault-gate.mjs';
 const get=id=>document.getElementById(id);
 if(Capacitor.isNativePlatform()){
+ startVault(startMobile).catch(()=>{document.getElementById('vault-status').textContent='Coffre indisponible. Vérifiez le stockage de cet appareil.';});
+}
+function startMobile(lock){
+ get('vault-lock').addEventListener('click',lock);
  document.body.classList.add('native-app');
  get('mobile-settings').hidden=false;
  // Mobile settings are available in the shared Paramètres workspace.

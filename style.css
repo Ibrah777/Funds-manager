@@ -68,3 +68,5 @@ button.recent-row{width:100%;background:transparent;color:var(--ink);border:0;bo
  #operations .filters{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.account-strip .primary-link{min-height:44px}
  main[data-view]{padding-bottom:calc(95px + env(safe-area-inset-bottom,0px))}
 }
+
+#notice{pointer-events:none}.vault-locked .topbar,.vault-locked .workspace-nav,.vault-locked main,.vault-locked footer,.vault-locked .skip-link{visibility:hidden!important}.vault-gate{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:24px}.vault-gate .panel{width:min(100%,420px);padding:26px}.vault-gate h1{font-size:30px}.vault-gate img{width:44px;height:44px;margin-bottom:12px}.vault-gate #vault-status{overflow-wrap:anywhere;min-height:32px}.vault-gate input{font-size:16px}

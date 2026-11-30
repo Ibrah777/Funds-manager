@@ -36,3 +36,7 @@ Export .funds avec PBKDF2 SHA-256 (600000 itérations), sel aléatoire 16 octets
 Le stockage de travail demeure localStorage, non chiffré par l'application et susceptible d'être effacé. Ni coffre natif Keystore/Keychain, ni verrou biométrique, ni verrouillage de l'écran des applications récentes n'est implémenté. Ne pas utiliser de données réelles tant que l'audit, le stockage natif sécurisé et les tests n'ont pas été réalisés. Tester aussi les exports, imports, autorisations, redémarrages et mises à jour sur Android/iOS. Vérifier les règles des stores et les déclarations de confidentialité avant publication.
 
 Docs : https://capacitorjs.com/docs/v8/getting-started/environment-setup ; https://capacitorjs.com/docs/getting-started ; https://capacitorjs.com/docs/v8/apis/local-notifications .
+
+## Mise à jour v0.11
+
+Le build mobile contient désormais un coffre chiffré par phrase secrète. Les indications précédentes relatives au stockage courant sont remplacées par [le guide du coffre](vault.md). Les tests physiques, Keystore/Keychain et la biométrie restent en attente.
