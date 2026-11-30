@@ -1,0 +1,10 @@
+const test=require("node:test");const assert=require("node:assert/strict");const {validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection}=require("../planner.js");
+const data=[{id:"1",name:"Salaire",type:"income",cents:10000,date:"2026-11-30",settled:false},{id:"2",name:"Loyer",type:"expense",cents:3000,date:"2026-11-30",settled:false},{id:"3",name:"Payé",type:"expense",cents:9000,date:"2026-11-30",settled:true},{id:"4",name:"Ancien",type:"expense",cents:200,date:"2026-11-29",settled:false}];
+test("legacy and duplicate validation",()=>{assert.deepEqual(validateSchedule({}),[]);assert.throws(()=>validateSchedule({schedule:[data[0],data[0]]}));});
+test("calendar leap year and weekday",()=>{assert.equal(lastOfMonth("2024-02"),"2024-02-29");assert.equal(monthDays("2026-11").offset,6);});
+test("cash projection ignores settled and past",()=>{const p=projectCash(2000,data,"2026-11-30","2026-11-30");assert.equal(p.balance,9000);assert.equal(p.overdue,1);assert.equal(p.expense,3000);assert.equal(projectCash(null,data,"2026-11-30","2026-11-30").balance,null);});
+test("loan closes principal",()=>{const l=loanSchedule(100000,5,12);assert.equal(l.rows.at(-1).remaining,0);assert.equal(l.totalPaid,100000+l.totalInterest);});
+test("zero-interest loan rounding",()=>{const l=loanSchedule(100000,0,3);assert.equal(l.totalPaid,100000);assert.equal(l.rows.at(-1).payment,33334);});
+test("savings with zero rate",()=>{const s=savingsProjection(10000,5000,0,12);assert.equal(s.value,70000);assert.equal(s.gain,0);});
+test("annual effective savings return",()=>assert.ok(Math.abs(savingsProjection(100000,0,10,12).value-110000)<=3));
+test("negative return",()=>assert.ok(savingsProjection(100000,0,-10,12).value<100000));

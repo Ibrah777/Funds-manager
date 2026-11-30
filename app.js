@@ -11,7 +11,7 @@ const dateLocal = () => { const d = new Date(); return [d.getFullYear(), String(
 const validDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
 const validMonth = s => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 const validCents = n => Number.isSafeInteger(n) && n > 0 && n <= 10000000000;
-const empty = () => ({version:1,transactions:[],budgets:[],accounts:[],assets:[],debts:[],goals:[]});
+const empty = () => ({version:1,transactions:[],budgets:[],accounts:[],assets:[],debts:[],goals:[],schedule:[]});
 function validate(data) {
   if (!data || data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.budgets) || data.transactions.length > 50000 || data.budgets.length > 10000) throw Error("Format de sauvegarde invalide.");
   const ids = new Set(), keys = new Set();
@@ -23,7 +23,7 @@ function validate(data) {
     if (!b || !validMonth(b.month) || !categories.expense.includes(b.category) || !validCents(b.cents) || keys.has(b.month + "|" + b.category)) throw Error("Budget invalide.");
     keys.add(b.month + "|" + b.category);
   }
-  return {version:1,...validateWealth(data),transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
+  return {version:1,...validateWealth(data),schedule:validateSchedule(data),transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
 }
 let state = empty(), editing = null, loadProblem = false;
 function notice(message, error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
@@ -72,6 +72,7 @@ function render(){
   }
   renderAnalytics();
   renderWealth();
+  renderPlanner();
   const visible=filtered(), tbody=$("transactions");tbody.replaceChildren();
   $("results").textContent=visible.length+" opération(s) affichée(s)";
   if(!visible.length){const tr=el("tr"),td=el("td","Aucune opération à afficher.","muted");td.colSpan=6;tr.append(td);tbody.append(tr);}
@@ -242,3 +243,58 @@ for(const type of ["assets","debts","goals"]){
  });
 }
 $("balance-date").value=dateLocal();
+
+function renderPlanner(){
+ const selected=month(),today=dateLocal(),calendar=$("calendar-grid"),list=$("schedule-list");
+ const items=state.schedule.filter(x=>x.date.startsWith(selected+"-")).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
+ $("calendar-title").textContent=new Intl.DateTimeFormat("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(selected+"-01T00:00:00Z"));
+ calendar.replaceChildren();list.replaceChildren();
+ for(const d of ["Lun.","Mar.","Mer.","Jeu.","Ven.","Sam.","Dim."])calendar.append(el("div",d,"cal-head"));
+ const {offset,days}=monthDays(selected),byDate=new Map();
+ for(const x of items){if(!byDate.has(x.date))byDate.set(x.date,[]);byDate.get(x.date).push(x);}
+ for(let i=0;i<offset;i++)calendar.append(el("div",undefined,"cal-day blank"));
+ for(let day=1;day<=days;day++){
+  const date=selected+"-"+String(day).padStart(2,"0"),cell=el("div",undefined,"cal-day"+(date===today?" today":"")),rows=byDate.get(date)||[];
+  cell.append(el("strong",String(day)));
+  if(rows.length){const pending=rows.filter(x=>!x.settled);cell.append(el("small",rows.length+" échéance(s)"));if(pending.length)cell.append(el("small",pending.length+" à réaliser"));cell.append(action("Voir",()=>{const row=$("schedule-row-"+rows[0].id);if(row)row.scrollIntoView({block:"center"});},"secondary"));}
+  calendar.append(cell);
+ }
+ for(let i=0;i<(7-(offset+days)%7)%7;i++)calendar.append(el("div",undefined,"cal-day blank"));
+ if(!items.length)list.append(el("p","Aucune échéance renseignée pour ce mois.","empty"));
+ for(const x of items){
+  const row=el("div",undefined,"ledger-row"+(x.settled?" schedule-paid":"")),title=el("div"),value=el("div",undefined,"ledger-amount"),controls=el("div",undefined,"actions");row.id="schedule-row-"+x.id;
+  title.append(el("strong",x.name),el("small",displayDate(x.date)+" · "+(x.settled?"Réalisée":x.date<today?"En retard":"Prévue")));
+  value.append(el("strong",(x.type==="income"?"+":"−")+money(x.cents),x.type==="income"?"positive":"negative"));
+  controls.append(action(x.settled?"Rouvrir":"Marquer réalisée",()=>save({...state,schedule:state.schedule.map(t=>t.id===x.id?{...t,settled:!t.settled}:t)},"Statut de l’échéance mis à jour.")),action("Modifier",()=>editSchedule(x)),action("Supprimer",()=>{if(confirm("Supprimer cette échéance ?")){if(save({...state,schedule:state.schedule.filter(t=>t.id!==x.id)},"Échéance supprimée.")&&scheduleEdit===x.id)resetSchedule();}},"danger"));
+  row.append(title,value,controls);list.append(row);
+ }
+ const w=wealthSummary(state,state.transactions,today),known=w.balances.length>0&&w.balances.every(x=>x.cents!==null),start=known?w.cash:null,end=lastOfMonth(today.slice(0,7));
+ const projection=projectCash(start,state.schedule,today,end);
+ $("projection-start").textContent=start===null?"—":money(start);
+ $("projection-end").textContent=projection.balance===null?"—":money(projection.balance);
+ $("projection-low").textContent=projection.min===null?"—":money(projection.min);
+ $("projection-note").textContent=(known?"Projection partielle selon les échéances non réalisées saisies, du "+displayDate(today)+" au "+displayDate(end)+".":"Renseignez un solde de référence pour chaque compte afin d’obtenir une projection.")+" Entrées prévues : "+money(projection.income)+" ; sorties prévues : "+money(projection.expense)+". "+projection.overdue+" échéance(s) dépassée(s) exclue(s). Vérifiez les paiements déjà importés pour éviter le double comptage.";
+ const pl=$("projection-list");pl.replaceChildren();
+ for(const x of projection.points){const row=el("div",undefined,"ledger-row");const name=el("div");name.append(el("strong",displayDate(x.date)),el("small","Flux prévu "+money(x.delta)));row.append(name,el("strong",x.balance===null?"—":money(x.balance),"ledger-amount"));pl.append(row);}
+}
+let scheduleEdit=null;
+function resetSchedule(){scheduleEdit=null;$("schedule-form").reset();$("schedule-date").value=dateLocal();$("schedule-cancel").hidden=true;}
+function editSchedule(x){scheduleEdit=x.id;$("schedule-name").value=x.name;$("schedule-type").value=x.type;$("schedule-value").value=(x.cents/100).toFixed(2);$("schedule-date").value=x.date;$("schedule-cancel").hidden=false;$("schedule-editor").open=true;$("schedule-name").focus();}
+resetSchedule();
+$("schedule-cancel").addEventListener("click",resetSchedule);
+$("schedule-form").addEventListener("submit",event=>{
+ event.preventDefault();const previous=state.schedule.find(x=>x.id===scheduleEdit),x={id:previous?.id||crypto.randomUUID(),name:$("schedule-name").value.trim(),type:$("schedule-type").value,cents:amount("schedule-value"),date:$("schedule-date").value,settled:previous?.settled||false};
+ if(save({...state,schedule:[...state.schedule.filter(t=>t.id!==x.id),x]},"Échéance enregistrée.")){ $("month").value=x.date.slice(0,7);resetSchedule();$("schedule-editor").open=false;render(); }
+});
+let lastLoan=null,lastSavings=null;
+function simulationResult(node,headline,details,values){
+ node.replaceChildren();const out=el("div",undefined,"sim-output");out.append(el("strong",headline));for(const d of details)out.append(el("p",d,"muted"));
+ if(values.length){const chart=el("div",undefined,"sim-chart"),step=Math.max(1,Math.ceil(values.length/18)),sample=values.filter((_,i)=>i%step===0||i===values.length-1),max=Math.max(1,...sample.map(x=>Math.abs(x)));chart.setAttribute("role","img");chart.setAttribute("aria-label","Évolution indicative : de "+money(values[0])+" à "+money(values.at(-1)));for(const v of sample){const b=el("div");b.style.height=(Math.abs(v)/max*100)+"%";b.title=money(v);chart.append(b);}out.append(chart);}node.append(out);
+}
+function invalidateSimulation(kind){if(kind==="loan")lastLoan=null;else lastSavings=null;$(kind+"-export").hidden=true;$(kind+"-result").replaceChildren();}
+for(const kind of ["loan","savings"])$(kind+"-form").addEventListener("input",()=>invalidateSimulation(kind));
+$("loan-form").addEventListener("submit",event=>{event.preventDefault();invalidateSimulation("loan");try{lastLoan=loanSchedule(amount("loan-principal"),Number($("loan-rate").value),Number($("loan-months").value));simulationResult($("loan-result"),money(lastLoan.payment)+" / mois",["Intérêts : "+money(lastLoan.totalInterest),"Total remboursé : "+money(lastLoan.totalPaid),"Dernière échéance : "+money(lastLoan.rows.at(-1).payment)],lastLoan.rows.map(x=>x.remaining));$("loan-export").hidden=false;}catch(e){$("loan-result").textContent=e.message;}});
+$("savings-form").addEventListener("submit",event=>{event.preventDefault();invalidateSimulation("savings");try{lastSavings=savingsProjection(amount("savings-initial"),amount("savings-contribution"),Number($("savings-rate").value),Number($("savings-months").value));simulationResult($("savings-result"),money(lastSavings.value),["Capital versé : "+money(lastSavings.invested),"Gains ou pertes estimés : "+money(lastSavings.gain)],lastSavings.rows.map(x=>x.value));$("savings-export").hidden=false;}catch(e){$("savings-result").textContent=e.message;}});
+function exportSimulation(name,header,rows){const lines=[header.join(";"),...rows.map(r=>r.map((v,i)=>i===0?String(v):(v/100).toFixed(2).replace(".",",")).join(";"))];download(name,"\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");}
+$("loan-export").addEventListener("click",()=>{if(lastLoan)exportSimulation("echeancier-credit.csv",["Mois","Echeance EUR","Interets EUR","Capital EUR","Restant EUR"],lastLoan.rows.map(x=>[x.month,x.payment,x.interest,x.capital,x.remaining]));});
+$("savings-export").addEventListener("click",()=>{if(lastSavings)exportSimulation("projection-epargne.csv",["Mois","Valeur EUR","Versements EUR"],lastSavings.rows.map(x=>[x.month,x.value,x.contributed]));});
