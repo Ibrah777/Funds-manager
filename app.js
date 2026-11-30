@@ -11,7 +11,7 @@ const dateLocal = () => { const d = new Date(); return [d.getFullYear(), String(
 const validDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s;
 const validMonth = s => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 const validCents = n => Number.isSafeInteger(n) && n > 0 && n <= 10000000000;
-const empty = () => ({version:1,transactions:[],budgets:[],accounts:[],assets:[],debts:[],goals:[],schedule:[],foreignAccounts:[],subscriptions:[]});
+const empty = () => ({version:1,transactions:[],budgets:[],accounts:[],assets:[],debts:[],goals:[],schedule:[],foreignAccounts:[],subscriptions:[],rules:[],investments:[]});
 function validate(data) {
   if (!data || data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.budgets) || data.transactions.length > 50000 || data.budgets.length > 10000) throw Error("Format de sauvegarde invalide.");
   const ids = new Set(), keys = new Set();
@@ -24,7 +24,7 @@ function validate(data) {
     keys.add(b.month + "|" + b.category);
   }
   for(const t of data.transactions){if(t.original!==undefined&&t.original!==null){const o=t.original;if(!o||o.currency==="EUR"||!Object.hasOwn(currencyDigits,o.currency)||!Number.isSafeInteger(o.minor)||o.minor<=0||o.minor>10000000000)throw Error("Montant d’origine invalide.");}}
-  return {version:1,...validateWealth(data),...validateExtras(data),schedule:validateSchedule(data),transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer,refund,original})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true,refund:refund===true,...(original?{original:{currency:original.currency,minor:original.minor}}:{})})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
+  return {version:1,...validateWealth(data),...validateExtras(data),...validateAdvanced(data),schedule:validateSchedule(data),transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer,refund,original})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true,refund:refund===true,...(original?{original:{currency:original.currency,minor:original.minor}}:{})})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
 }
 let state = empty(), editing = null, loadProblem = false, historyPage=0;
 const PAGE_SIZE=50;
@@ -82,6 +82,7 @@ function render(){
   renderRecent();
   renderReconciliation();
   renderExtras();
+  renderAdvanced();
 }
 function renderHistory(){
   const visible=filtered(), tbody=$("transactions");tbody.replaceChildren();
@@ -154,7 +155,7 @@ $("preview-import").addEventListener("click",async()=>{
     let signed=centsFrom(get("amount"));if(reverse&&signed!==null)signed=-signed;
     if(!date||!description||signed===null||(currency&&currency!=="EUR"&&currency!=="€")||(status&&!/^(completed|booked|settled|complete|termine|comptabilise|effectue|execute|valide|paid|success)$/.test(status))){rejected++;continue;}
     const type=signed<0?"expense":"income",cents=Math.abs(signed),key=JSON.stringify([normalized(account),date,normalized(description),signed]);const n=(counts.get(key)||0)+1;counts.set(key,n);const id="bank-"+await digest(key+"|"+n);
-    if(existing.has(id)){duplicates++;continue;}rows.push({id,date,description,account,type,cents,category:classify(description,type)});
+    if(existing.has(id)){duplicates++;continue;}const candidate={id,date,description,account,type,cents,category:classify(description,type)};const rule=matchCategoryRule(candidate,state.rules);if(rule)candidate.category=rule.category;rows.push(candidate);
   }
   if(bankData!==token||account!==$("import-account").value.trim()||reverse!==$("reverse-sign").checked||mappingFields.some(k=>map[k]!==$("map-"+k).value))return;
   prepared=rows;const body=$("bank-rows");body.replaceChildren();for(const t of rows.slice(0,30)){const tr=el("tr");tr.append(el("td",t.date),el("td",t.description),el("td",t.category),el("td",(t.type==="expense"?"−":"+")+money(t.cents)));body.append(tr);}
@@ -192,10 +193,10 @@ function renderAnalytics(){
   }
 }
 
-const workspaceViews={"overview":{"title":"Vue d’ensemble","description":"L’essentiel de vos finances pour la période choisie.","sections":[".metrics","#analytics","#spending","#recent"]},"operations":{"title":"Transactions","description":"Enregistrez, recherchez et corrigez vos mouvements.","sections":["#receipt-scanner","#transaction-entry","#operations","#reconciliation"]},"banking":{"title":"Comptes et imports","description":"Importez vos relevés et gérez les connexions de démonstration disponibles.","sections":["#banking","#bank-sync"]},"wealth":{"title":"Patrimoine","description":"Soldes déclarés, actifs, dettes et objectifs d’épargne.","sections":["#wealth","#foreign-accounts","#goals"]},"planning":{"title":"Planification","description":"Budgets, échéances, dépenses récurrentes et simulations.","sections":["#planning","#calendar","#subscriptions","#subscription-register","#simulators"]},"data":{"title":"Paramètres","description":"Préférences, sauvegardes et confidentialité de vos données.","sections":["#data","#cloud","#mobile-settings"]}};
+const workspaceViews={"overview":{"title":"Vue d’ensemble","description":"L’essentiel de vos finances pour la période choisie.","sections":[".metrics","#analytics","#spending","#recent","#financial-reports"]},"operations":{"title":"Transactions","description":"Enregistrez, recherchez et corrigez vos mouvements.","sections":["#receipt-scanner","#transaction-entry","#operations","#reconciliation"]},"banking":{"title":"Comptes et imports","description":"Importez vos relevés et gérez les connexions de démonstration disponibles.","sections":["#banking","#bank-sync"]},"wealth":{"title":"Patrimoine","description":"Soldes déclarés, actifs, dettes et objectifs d’épargne.","sections":["#wealth","#foreign-accounts","#investments","#goals"]},"planning":{"title":"Planification","description":"Budgets, échéances, dépenses récurrentes et simulations.","sections":["#planning","#calendar","#subscriptions","#subscription-register","#advanced-sim","#simulators"]},"data":{"title":"Paramètres","description":"Préférences, sauvegardes et confidentialité de vos données.","sections":["#data","#category-rules","#cloud","#mobile-settings"]}};
 function routeFor(hash){
  const id=String(hash||"").replace(/^#/,"");
- const aliases={"receipt-scanner":"operations","foreign-accounts":"wealth","subscription-register":"planning",reconciliation:"operations",analytics:"overview",spending:"overview",recent:"overview",subscriptions:"planning",calendar:"planning",simulators:"planning","bank-sync":"banking",goals:"wealth",cloud:"data","mobile-settings":"data","transaction-entry":"operations"};
+ const aliases={"financial-reports":"overview","category-rules":"data","investments":"wealth","advanced-sim":"planning","receipt-scanner":"operations","foreign-accounts":"wealth","subscription-register":"planning",reconciliation:"operations",analytics:"overview",spending:"overview",recent:"overview",subscriptions:"planning",calendar:"planning",simulators:"planning","bank-sync":"banking",goals:"wealth",cloud:"data","mobile-settings":"data","transaction-entry":"operations"};
  return ["overview","operations","banking","wealth","planning","data"].includes(id)?id:(Object.hasOwn(aliases,id)?aliases[id]:"overview");
 }
 function showWorkspace(hash=location.hash,scroll=false){
@@ -354,7 +355,7 @@ function exportSimulation(name,header,rows){const lines=[header.join(";"),...row
 $("loan-export").addEventListener("click",()=>{if(lastLoan)exportSimulation("echeancier-credit.csv",["Mois","Echeance EUR","Interets EUR","Capital EUR","Restant EUR"],lastLoan.rows.map(x=>[x.month,x.payment,x.interest,x.capital,x.remaining]));});
 $("savings-export").addEventListener("click",()=>{if(lastSavings)exportSimulation("projection-epargne.csv",["Mois","Valeur EUR","Versements EUR"],lastSavings.rows.map(x=>[x.month,x.value,x.contributed]));});
 
-function resetAllEditors(){historyPage=0;resetForm();for(const t of ["assets","debts","goals"])resetWealthForm(t);resetSchedule();invalidatePreview();bankData=null;bankFileGeneration++;$("bank-file").value="";$("bank-mapping").hidden=true;$("account-balance-form").reset();$("balance-date").value=dateLocal();resetExtra("fx");resetExtra("sub");clearReceipt();render();}
+function resetAllEditors(){historyPage=0;resetForm();for(const t of ["assets","debts","goals"])resetWealthForm(t);resetSchedule();invalidatePreview();bankData=null;bankFileGeneration++;$("bank-file").value="";$("bank-mapping").hidden=true;$("account-balance-form").reset();$("balance-date").value=dateLocal();resetExtra("fx");resetExtra("sub");clearReceipt();resetAdvanced();render();}
 function renderReconciliation(){
  const list=$("reconciliation-list"),items=reconciliationSuggestions(state.transactions,month()),byId=new Map(state.transactions.map(t=>[t.id,t]));
  list.replaceChildren();$("reconciliation-summary").textContent=items.length?items.length+" suggestion(s), au maximum 200. Vérifiez les détails.":"Aucun rapprochement évident pour cette période.";
@@ -466,5 +467,50 @@ $("receipt-apply").addEventListener("click",()=>{
  $("month").value=date.slice(0,7);resetForm();$("type").value="expense";$("category").value=classify(merchant,"expense");$("description").value=merchant;$("date").value=date;$("amount").value=(cents/100).toFixed(2);
  clearReceipt();location.hash="transaction-entry";showWorkspace("#transaction-entry",true);$("amount").focus({preventScroll:true});notice("Dépense préremplie. Vérifiez et enregistrez manuellement.");
 });
+let investmentEdit=null,rulePending=null,scenarioOutput=null;
+function resetAdvanced(){investmentEdit=null;rulePending=null;scenarioOutput=null;$("investment-form").reset();$("investment-date").value=dateLocal();$("investment-cancel").hidden=true;$("rule-form").reset();options($("rule-category"),ruleCategories.expense);$("rule-changes").replaceChildren();$("rule-summary").textContent="";$("rule-apply").hidden=true;$("scenario-results").replaceChildren();$("scenario-export").hidden=true;}
+function reportData(){const m=month(),year=m.slice(0,4),annual=$("report-period").value==="year",from=annual?year+"-01":m,prevFrom=annual?shiftMonth(from,-12):shiftMonth(m,-1),prevTo=annual?shiftMonth(m,-12):prevFrom,account=$("account-filter").value;return {from,to:m,prevFrom,prevTo,account,current:reportPeriod(state.transactions,from,m,account),previous:reportPeriod(state.transactions,prevFrom,prevTo,account)};}
+function renderReport(){
+ const r=reportData(),p=r.current,q=r.previous;
+ $("report-range").textContent=r.from+" — "+r.to+" · "+(r.account||"Tous les comptes")+" · "+p.count+" opération(s) · "+p.days+" jour(s) avec opérations";
+ $("report-income").textContent=money(p.income);$("report-expense").textContent=money(p.expense);$("report-net").textContent=money(p.net);
+ $("report-comparison").textContent=(q.count?"Comparaison "+r.prevFrom+" — "+r.prevTo+" : flux net "+money(q.net)+" · écart "+money(p.net-q.net):"Aucune opération dans la période de comparaison.")+" Remboursements inclus dans les entrées : "+money(p.refunds)+".";
+ const months=$("report-months"),cats=$("report-categories"),insights=$("finance-insights");months.replaceChildren();cats.replaceChildren();insights.replaceChildren();
+ for(const m of p.months){const row=el("div",undefined,"ledger-row"),label=el("div");label.append(el("strong",m.month),el("small",money(m.income)+" entrées · "+money(m.expense)+" sorties"));row.append(label,el("strong",money(m.net)));months.append(row);}
+ if(!p.count)months.append(el("p","Aucune donnée enregistrée.","empty"));
+ for(const c of p.categories)bar(cats,c.category,money(c.cents),p.expense?c.cents/p.expense:0);
+ if(!p.categories.length)cats.append(el("p","Aucune sortie enregistrée.","empty"));
+ const all=spendByCategory(state.transactions.filter(t=>t.date.startsWith(month()+"-"))),over=state.budgets.filter(b=>b.month===month()&&(all[b.category]||0)>b.cents);
+ for(const s of financeInsights(p,q,over,subscriptionTotals(state.subscriptions,dateLocal())))insights.append(el("p",s,"insight-line"));
+}
+$("report-period").addEventListener("change",renderReport);
+$("report-export").addEventListener("click",()=>{const r=reportData(),p=r.current,lines=[["Période début","Période fin","Compte","Entrées EUR","Sorties EUR","Remboursements EUR","Flux net EUR","Opérations"].map(csvCell).join(";"),[r.from,r.to,r.account||"Tous",p.income/100,p.expense/100,p.refunds/100,p.net/100,p.count].map(csvCell).join(";"),"",["Mois","Entrées EUR","Sorties EUR","Flux net EUR"].map(csvCell).join(";"),...p.months.map(x=>[x.month,x.income/100,x.expense/100,x.net/100].map(csvCell).join(";")),"",["Catégorie","Dépenses EUR"].map(csvCell).join(";"),...p.categories.map(x=>[x.category,x.cents/100].map(csvCell).join(";"))];download("funds-rapport-"+r.to+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Rapport CSV préparé.");});
+function resetInvestment(){investmentEdit=null;$("investment-form").reset();$("investment-date").value=dateLocal();$("investment-cancel").hidden=true;}
+$("investment-date").value=dateLocal();$("investment-cancel").addEventListener("click",resetInvestment);
+$("investment-form").addEventListener("submit",e=>{e.preventDefault();const x={id:investmentEdit||crypto.randomUUID(),name:$("investment-name").value.trim(),kind:$("investment-kind").value,cost:amount("investment-basis"),value:amount("investment-valuation"),date:$("investment-date").value};if(save({...state,investments:[...state.investments.filter(a=>a.id!==x.id),x]},"Position enregistrée.")){resetInvestment();$("investment-editor").open=false;}});
+function renderInvestments(){
+ const r=investmentSummary(state.investments,dateLocal()),list=$("investment-list"),allocation=$("investment-allocation");list.replaceChildren();allocation.replaceChildren();
+ $("investment-cost").textContent=money(r.cost);$("investment-value").textContent=money(r.value);$("investment-gain").textContent=money(r.gain)+(r.ratio===null?"":" · "+new Intl.NumberFormat("fr-FR",{style:"percent",maximumFractionDigits:1}).format(r.ratio));
+ if(!state.investments.length)list.append(el("p","Aucune position déclarée.","empty"));
+ for(const x of state.investments)fillLedgerRow(list,x.name,x.kind+" · coût "+money(x.cost)+" · "+displayDate(x.date)+(x.date>dateLocal()?" · date future exclue":""),money(x.value),()=>{investmentEdit=x.id;$("investment-name").value=x.name;$("investment-kind").value=x.kind;$("investment-basis").value=(x.cost/100).toFixed(2);$("investment-valuation").value=(x.value/100).toFixed(2);$("investment-date").value=x.date;$("investment-editor").open=true;$("investment-cancel").hidden=false;$("investment-name").focus();},()=>{if(confirm("Supprimer cette position déclarée ?")&&save({...state,investments:state.investments.filter(a=>a.id!==x.id)},"Position supprimée."))resetInvestment();});
+ for(const x of r.allocation)bar(allocation,x.kind,money(x.cents),r.value?x.cents/r.value:0);
+}
+options($("rule-category"),ruleCategories.expense);
+$("rule-type").addEventListener("change",()=>options($("rule-category"),ruleCategories[$("rule-type").value]));
+function invalidateRulePreview(){rulePending=null;$("rule-summary").textContent="";$("rule-changes").replaceChildren();$("rule-apply").hidden=true;}
+$("rule-form").addEventListener("submit",e=>{e.preventDefault();const x={id:crypto.randomUUID(),pattern:$("rule-pattern").value.trim(),type:$("rule-type").value,category:$("rule-category").value,account:$("rule-account").value.trim(),active:$("rule-active").checked};if(save({...state,rules:[...state.rules,x]},"Règle ajoutée.")){$("rule-form").reset();options($("rule-category"),ruleCategories.expense);}});
+function renderRules(){
+ const list=$("rule-list");list.replaceChildren();invalidateRulePreview();
+ if(!state.rules.length)list.append(el("p","Aucune règle personnalisée.","empty"));
+ for(const [i,r] of state.rules.entries()){const row=el("div",undefined,"ledger-row"),label=el("div"),buttons=el("div",undefined,"actions");label.append(el("strong",(i+1)+". "+r.pattern+" → "+r.category),el("small",(r.type==="income"?"Revenu":"Dépense")+" · "+(r.account||"Tous les comptes")+" · "+(r.active?"Active":"Inactive")));
+ buttons.append(action(r.active?"Suspendre":"Activer",()=>save({...state,rules:state.rules.map(x=>x.id===r.id?{...x,active:!x.active}:x)},"Règle modifiée.")),action("Supprimer",()=>{if(confirm("Supprimer la règle ? Les anciennes catégories ne changeront pas."))save({...state,rules:state.rules.filter(x=>x.id!==r.id)},"Règle supprimée.");},"danger"));row.append(label,buttons);list.append(row);}
+}
+function proposedRules(){return monthly().flatMap(t=>{const r=matchCategoryRule(t,state.rules);return r&&r.category!==t.category?[{id:t.id,old:t.category,category:r.category,description:t.description}]:[];});}
+$("rule-preview").addEventListener("click",()=>{rulePending=proposedRules();const list=$("rule-changes");list.replaceChildren();$("rule-summary").textContent=rulePending.length+" modification(s) proposée(s) (aperçu des 50 premières).";for(const x of rulePending.slice(0,50))list.append(el("p",x.description+" : "+x.old+" → "+x.category,"insight-line"));$("rule-apply").hidden=!rulePending.length;});
+$("rule-apply").addEventListener("click",()=>{const fresh=proposedRules();if(!rulePending||JSON.stringify(fresh)!==JSON.stringify(rulePending))return invalidateRulePreview();if(!confirm("Appliquer "+fresh.length+" changement(s) de catégorie ?"))return;const map=new Map(fresh.map(x=>[x.id,x.category]));if(save({...state,transactions:state.transactions.map(t=>map.has(t.id)?{...t,category:map.get(t.id)}:t)},"Catégories mises à jour."))resetForm();});
+$("scenario-form").addEventListener("input",()=>{scenarioOutput=null;$("scenario-results").replaceChildren();$("scenario-export").hidden=true;});
+$("scenario-form").addEventListener("submit",e=>{e.preventDefault();const result=$("scenario-results");result.replaceChildren();scenarioOutput=null;$("scenario-export").hidden=true;try{const initial=amount("scenario-initial"),monthly=amount("scenario-monthly"),rates=["low","mid","high"].map(x=>Number($("scenario-"+x).value)),years=Number($("scenario-years").value),inflation=Number($("scenario-inflation").value);if(rates[0]>rates[1]||rates[1]>rates[2])throw Error("Classez les hypothèses par ordre croissant.");const outputs=rates.map(rate=>({rate,...financeScenario(initial,monthly,rate,years,inflation)}));scenarioOutput=outputs;for(const [i,x] of outputs.entries()){const row=el("div",undefined,"ledger-row"),label=el("div");label.append(el("strong",["Basse","Centrale","Haute"][i]+" · "+x.rate+" %"),el("small","Pouvoir d’achat estimé : "+money(x.real)+" · Capital versé : "+money(x.contributed)));row.append(label,el("strong",money(x.value)));result.append(row);}$("scenario-export").hidden=false;}catch(e){result.textContent=e.message;}});
+$("scenario-export").addEventListener("click",()=>{if(!scenarioOutput)return;const lines=[["Rendement annuel %","Année","Valeur EUR","Valeur réelle EUR","Versements EUR"].map(csvCell).join(";")];for(const x of scenarioOutput)for(const y of x.rows)lines.push([x.rate,y.year,y.value/100,y.real/100,y.contributed/100].map(csvCell).join(";"));download("funds-scenarios.csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");});
+function renderAdvanced(){renderReport();renderInvestments();renderRules();}
 render();
 showWorkspace(location.hash);

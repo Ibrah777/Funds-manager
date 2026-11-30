@@ -127,4 +127,62 @@ function parseReceiptText(raw){
  const merchant=lines.slice(0,6).find(l=>/[a-zÀ-ÿ]{3}/i.test(l)&&!/\b(?:ticket|receipt|facture|date|siret|tva|total|bienvenue|merci|www|tel|telephone)\b/i.test(l)&&!/\d{4}/.test(l))||"";
  return {merchant:merchant.slice(0,120),date:dates.size===1?[...dates][0]:"",cents:!foreign&&values.length===1?values[0]:null,candidates:values.slice(0,10),foreign,ambiguous:values.length>1||dates.size>1};
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText};
+function reportPeriod(rows,from,to,account=""){
+ const out={income:0,refunds:0,expense:0,net:0,count:0,days:0,categories:[],months:[]},cats=new Map(),months=new Map(),dates=new Set();
+ for(const t of rows){const m=t.date.slice(0,7);if(m<from||m>to||t.transfer||(account&&(t.account||"Principal")!==account))continue;
+  if(!months.has(m))months.set(m,{month:m,income:0,expense:0,net:0,count:0});
+  const p=months.get(m);out.count++;p.count++;dates.add(t.date);
+  if(t.type==="income"){out.income+=t.cents;p.income+=t.cents;if(t.refund)out.refunds+=t.cents;}
+  else{out.expense+=t.cents;p.expense+=t.cents;cats.set(t.category,(cats.get(t.category)||0)+t.cents);}
+ }
+ out.net=out.income-out.expense;out.days=dates.size;
+ out.categories=[...cats].map(([category,cents])=>({category,cents})).sort((a,b)=>b.cents-a.cents||a.category.localeCompare(b.category));
+ out.months=[...months.values()].sort((a,b)=>a.month.localeCompare(b.month)).map(p=>({...p,net:p.income-p.expense}));
+ return out;
+}
+
+function ruleText(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");}
+
+function matchCategoryRule(t,rules){
+ if(t.transfer||t.refund)return null;
+ const value=ruleText(t.description);
+ return rules.find(r=>r.active&&r.type===t.type&&(!r.account||r.account===(t.account||"Principal"))&&value.includes(ruleText(r.pattern)))||null;
+}
+
+function investmentSummary(rows,today){
+ const eligible=rows.filter(x=>x.date<=today);
+ const cost=eligible.reduce((s,x)=>s+x.cost,0),value=eligible.reduce((s,x)=>s+x.value,0);
+ const allocation=new Map();for(const x of eligible)allocation.set(x.kind,(allocation.get(x.kind)||0)+x.value);
+ return {cost,value,gain:value-cost,ratio:cost?(value-cost)/cost:null,allocation:[...allocation].map(([kind,cents])=>({kind,cents})).sort((a,b)=>b.cents-a.cents),excluded:rows.length-eligible.length};
+}
+
+function financeScenario(initial,monthly,annual,years,inflation){
+ if(!Number.isSafeInteger(initial)||initial<0||initial>10000000000||!Number.isSafeInteger(monthly)||monthly<0||monthly>10000000000||!Number.isFinite(annual)||annual<=-100||annual>100||!Number.isFinite(inflation)||inflation<=-100||inflation>100||!Number.isInteger(years)||years<1||years>50)throw Error("Hypothèses invalides.");
+ const growth=Math.expm1(Math.log1p(annual/100)/12);let value=initial,rows=[];
+ for(let m=1;m<=years*12;m++){value=Math.round(value*(1+growth))+monthly;if(!Number.isSafeInteger(value)||value>100000000000000)throw Error("Projection trop élevée.");if(m%12===0){const year=m/12,real=Math.round(value/(1+inflation/100)**year);if(!Number.isSafeInteger(real)||real>100000000000000)throw Error("Projection réelle trop élevée.");rows.push({year,value,real,contributed:initial+monthly*m});}}
+ return {rows,...rows[rows.length-1]};
+}
+
+function financeInsights(current,previous,budgets,subscriptions){
+ const out=[];
+ if(!current.count){out.push("Aucune opération enregistrée sur cette période. Cela ne signifie pas que vos dépenses sont nulles.");return out;}
+ if(current.net<0)out.push("Les sorties enregistrées dépassent les entrées de "+(-current.net/100).toFixed(2)+" EUR.");
+ if(previous.count&&previous.expense>0){const pct=(current.expense/previous.expense-1)*100;if(Math.abs(pct)>=10)out.push("Les dépenses enregistrées ont "+(pct>0?"augmenté":"diminué")+" de "+Math.abs(Math.round(pct))+" % par rapport à la période de comparaison. Vérifiez que les relevés couvrent des périodes comparables.");}
+ if(current.expense&&current.categories[0]&&current.categories[0].cents/current.expense>=.4)out.push(current.categories[0].category+" représente "+Math.round(current.categories[0].cents/current.expense*100)+" % des dépenses enregistrées.");
+ if(budgets.length)out.push(budgets.length+" plafond(s) budgétaire(s) dépassé(s) sur le mois sélectionné, tous comptes confondus.");
+ if(subscriptions.overdue)out.push(subscriptions.overdue+" renouvellement(s) déclaré(s) à vérifier (pas nécessairement impayés).");
+ if(!out.length)out.push("Aucun signal déterministe supplémentaire. Les résultats dépendent des opérations saisies.");
+ return out;
+}
+const ruleCategories={"expense":["Logement","Alimentation","Transport","Santé","Loisirs","Shopping","Abonnements","Études","Impôts","Autres"],"income":["Salaire","Bourse","Aides","Ventes","Cadeaux","Autres"]};
+const assetKinds=["Actions","ETF","Obligations","Fonds","Cryptoactifs","Autres"];
+function validateAdvanced(data){
+ const output={rules:[],investments:[]},text=(v,n)=>typeof v==="string"&&v.trim().length>0&&v.length<=n,date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v,amount=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000000000;
+ for(const field of Object.keys(output)){const rows=data[field]??[],ids=new Set();if(!Array.isArray(rows)||rows.length>(field==="rules"?100:1000))throw Error("Registre avancé invalide.");
+ for(const x of rows){if(!x||!text(x.id,100)||ids.has(x.id))throw Error("Identifiant invalide.");ids.add(x.id);
+  if(field==="rules"){if(!text(x.pattern,80)||ruleText(x.pattern).length<3||!Object.hasOwn(ruleCategories,x.type)||!ruleCategories[x.type].includes(x.category)||typeof x.active!=="boolean"||typeof x.account!=="string"||x.account.length>60)throw Error("Règle invalide.");
+   output.rules.push({id:x.id,pattern:x.pattern.trim(),type:x.type,category:x.category,active:x.active,account:x.account.trim()});}
+  else{if(!text(x.name,60)||!assetKinds.includes(x.kind)||!amount(x.cost)||!amount(x.value)||!date(x.date))throw Error("Position invalide.");output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date});}
+ }}return output;
+}
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,financeScenario,financeInsights,validateAdvanced};
