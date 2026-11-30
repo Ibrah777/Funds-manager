@@ -29,3 +29,9 @@ La synchronisation bancaire directe n'est PAS implémentée. Pour une future off
 Navigation latérale sur ordinateur, navigation mobile, flux de trésorerie sur six mois, détection locale des dépenses récurrentes, prévision partielle des échéances restantes, marquage manuel des transferts internes. Les indicateurs et budgets excluent les transferts marqués ; le flux net n'est pas le solde réel d'un compte. Les récurrences exigent un paiement comparable par mois pendant les trois mois précédents, sur le même compte, avec même libellé normalisé, montant stable (écart max. 20 % de la médiane) et jour stable (écart max. 7 jours). Les résultats sont des estimations dépendantes des relevés disponibles et ne constituent pas une prévision complète du solde bancaire. Les données existantes restent compatibles.
 
 Tests : `node --test tests/analytics.test.cjs` (Node.js 18+). Aucun paquet à installer. L'architecture de connexion bancaire envisagée est décrite dans `docs/open-banking.md` ; aucun accès bancaire automatique n'est encore actif.
+
+## Version 0.4 — patrimoine
+
+Registre des soldes de référence par compte (solde de clôture inclusif à une date choisie), mouvements ultérieurs, actifs évalués manuellement, dettes déclarées, objectifs d'épargne et estimation de l'effort mensuel. Les soldes incluent les transferts internes et excluent les opérations futures. Un compte sans référence n'est pas assimilé à zéro : le patrimoine est marqué partiel. Les objectifs ne sont pas ajoutés aux actifs. La valeur nette est indicative, dépend de l'exhaustivité des relevés et des valeurs déclarées, et n'est pas un solde bancaire certifié. Aucun amortissement de prêt n'est calculé automatiquement. Les sauvegardes JSON précédentes restent lisibles ; les sauvegardes v0.4 incluent ces quatre registres.
+
+Tests : `node --test tests/*.test.cjs`.

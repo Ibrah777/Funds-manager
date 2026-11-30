@@ -1,0 +1,13 @@
+const test=require("node:test");const assert=require("node:assert/strict");const {validateWealth,accountBalances,wealthSummary,goalProgress}=require("../wealth.js");
+const today="2026-11-30";
+const base={accounts:[{id:"N26",name:"N26",cents:10000,date:"2026-11-01"}],assets:[{id:"a",name:"Vélo",cents:5000,date:"2026-11-01"}],debts:[{id:"d",name:"Prêt",cents:2000,date:"2026-11-01",payment:100}],goals:[{id:"g",name:"Voyage",target:30000,saved:10000,deadline:"2027-01-01"}]};
+const tx=[{account:"N26",date:"2026-11-01",type:"income",cents:2000},{account:"N26",date:"2026-11-02",type:"expense",cents:1000,transfer:true},{account:"N26",date:"2026-12-01",type:"income",cents:5000}];
+test("legacy data defaults",()=>assert.deepEqual(validateWealth({}),{accounts:[],assets:[],debts:[],goals:[]}));
+test("closing balance excludes same day and future, includes transfers",()=>assert.equal(accountBalances(base.accounts,tx,today)[0].cents,9000));
+test("net worth excludes earmarked savings",()=>assert.equal(wealthSummary(base,tx,today).net,12000));
+test("unknown account produces partial wealth",()=>assert.equal(wealthSummary(base,[...tx,{account:"Other",date:today,type:"expense",cents:10}],today).complete,false));
+test("future reference remains unknown",()=>assert.equal(accountBalances([{name:"X",date:"2026-12-01",cents:100}],[],today)[0].cents,null));
+test("goal progress and monthly estimate",()=>{const p=goalProgress(base.goals[0],today);assert.equal(p.remaining,20000);assert.equal(p.monthly,10000);});
+test("completed goal",()=>assert.equal(goalProgress({...base.goals[0],saved:40000},today).remaining,0));
+test("negative debt rejected",()=>assert.throws(()=>validateWealth({...base,debts:[{...base.debts[0],cents:-1}]})));
+test("blank data is not a measured zero",()=>assert.equal(wealthSummary(validateWealth({}),[],today).hasData,false));
