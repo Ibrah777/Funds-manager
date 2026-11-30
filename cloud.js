@@ -31,7 +31,7 @@
  get("cloud-restore").addEventListener("click",()=>run(async()=>{
   const result=await api("backup/read"),data=validate(result.data);
   if(!confirm("Remplacer toutes les données locales par cette sauvegarde serveur ? Exportez vos données locales avant cette action si nécessaire."))return;
-  if(save(data,"Sauvegarde serveur restaurée.")){resetForm();for(const t of ["assets","debts","goals"])resetWealthForm(t);resetSchedule();status("Sauvegarde restaurée.");}
+  if(save(data,"Sauvegarde serveur restaurée.",true)){resetAllEditors();status("Sauvegarde restaurée.");}
   await check();
  }));
  get("cloud-remove").addEventListener("click",()=>run(async()=>{if(revision===null)throw Error("Actualisez le serveur.");if(confirm("Supprimer la sauvegarde du serveur ? Les données locales ne seront pas modifiées.")){displayBackup(await api("backup/delete",{revision}));status("Sauvegarde serveur supprimée.");}}));

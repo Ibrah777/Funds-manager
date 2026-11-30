@@ -11,7 +11,7 @@ html=html.replace(/<link rel="manifest"[^>]*>\s*/,'').replace(/<script src="\.\/
 html=html.replace('<script src="./app.js" defer></script>','<script src="./app.js" defer></script>\n<script src="./mobile.js" defer></script>');
 html=html.replace(/<a href="#(?:cloud|bank-sync)">[^<]*<\/a>/g,'');
 for(const id of ['cloud','bank-sync'])html=html.replace(new RegExp('<section class="panel" id="'+id+'">'),' <section class="panel" id="'+id+'" hidden>');
-html=html.replace('v0.8 · Mode local · Open Banking sandbox','v0.8 · Application mobile · Mode local');
+html=html.replace('v0.9 · Bêta · Mode local','v0.9 · Application mobile · Mode local');
 html=html.replace('name="viewport" content="width=device-width, initial-scale=1"','name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"');
 await writeFile(resolve(dist,'index.html'),html);
 let app=await readFile(resolve(dist,'app.js'),'utf8');

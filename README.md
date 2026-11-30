@@ -51,3 +51,7 @@ Premier connecteur Powens avec consentement hébergé, retour vérifié, jetons 
 ## Version 0.8 — applications mobiles
 
 Préparation Capacitor 8 pour Android et iOS, rappels locaux optionnels, export/restauration chiffrés .funds et mode natif hors ligne. Les projets natifs et binaires sont à générer ; aucun build ni test physique n'a encore été validé. Le stockage de travail non chiffré et la biométrie restent à traiter. Les connexions bancaires sont réservées au prototype web serveur. Voir [le guide mobile](docs/mobile.md).
+
+## Version 0.9 — bêta et fiabilité
+
+Historique paginé (50 opérations), recherche sans recalcul complet des analyses, validation stricte CSV, protection des données locales illisibles contre l'écrasement involontaire, remise à zéro des formulaires à la restauration, cache PWA versionné et vérifications syntaxiques. Les tests de navigateur et la compilation mobile doivent être validés en CI ; la publication en production, le stockage natif sécurisé et l'accès bancaire réel restent bloqués jusqu'à validation. Voir [critères de publication](docs/release-checklist.md).

@@ -1,6 +1,6 @@
 {
   "name": "funds-manager",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -10,13 +10,15 @@
     "test": "node --test tests/*.test.cjs tests/*.test.mjs",
     "mobile:build": "node scripts/build-mobile.mjs",
     "mobile:android": "npm run mobile:build && cap sync android",
-    "mobile:ios": "npm run mobile:build && cap sync ios"
+    "mobile:ios": "npm run mobile:build && cap sync ios",
+    "check": "node scripts/check.mjs",
+    "test:browser": "node --test tests/browser.e2e.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
     "@capacitor/android": "^8.0.0",
     "@capacitor/ios": "^8.0.0",
-    "@capacitor/local-notifications": "^8.3.0",
+    "@capacitor/local-notifications": "^8.0.0",
     "@capacitor/filesystem": "^8.0.0",
     "@capacitor/share": "^8.0.0"
   },

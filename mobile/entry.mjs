@@ -46,6 +46,6 @@ if(Capacitor.isNativePlatform()){
   if(file.size>3*1024*1024)throw Error('Fichier trop volumineux.');
   const data=validate(await openBackup(await file.text(),pass));
   if(!confirm('Remplacer toutes les données locales par cette sauvegarde ?'))return;
-  if(save(data,'Sauvegarde chiffrée restaurée.')){resetForm();for(const t of ['assets','debts','goals'])resetWealthForm(t);resetSchedule();backupStatus('Sauvegarde restaurée.');}
+  if(save(data,'Sauvegarde chiffrée restaurée.',true)){resetAllEditors();backupStatus('Sauvegarde restaurée.');}
  });});
 }
