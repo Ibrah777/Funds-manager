@@ -16,14 +16,14 @@ function validate(data) {
   if (!data || data.version !== 1 || !Array.isArray(data.transactions) || !Array.isArray(data.budgets) || data.transactions.length > 50000 || data.budgets.length > 10000) throw Error("Format de sauvegarde invalide.");
   const ids = new Set(), keys = new Set();
   for (const t of data.transactions) {
-    if (!t || typeof t.id !== "string" || !t.id || t.id.length > 100 || ids.has(t.id) || !["expense","income"].includes(t.type) || !categories[t.type].includes(t.category) || !validDate(t.date) || !validCents(t.cents) || (t.account !== undefined && (typeof t.account !== "string" || !t.account.trim() || t.account.length > 60)) || typeof t.description !== "string" || !t.description.trim() || t.description.length > 120) throw Error("Opération invalide.");
+    if (!t || typeof t.id !== "string" || !t.id || t.id.length > 100 || ids.has(t.id) || !["expense","income"].includes(t.type) || !categories[t.type].includes(t.category) || !validDate(t.date) || !validCents(t.cents) || (t.transfer !== undefined && typeof t.transfer !== "boolean") || (t.account !== undefined && (typeof t.account !== "string" || !t.account.trim() || t.account.length > 60)) || typeof t.description !== "string" || !t.description.trim() || t.description.length > 120) throw Error("Opération invalide.");
     ids.add(t.id);
   }
   for (const b of data.budgets) {
     if (!b || !validMonth(b.month) || !categories.expense.includes(b.category) || !validCents(b.cents) || keys.has(b.month + "|" + b.category)) throw Error("Budget invalide.");
     keys.add(b.month + "|" + b.category);
   }
-  return {version:1,transactions:data.transactions.map(({id,type,category,date,cents,description,account})=>({id,type,category,date,cents,description,account:account||"Principal"})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
+  return {version:1,transactions:data.transactions.map(({id,type,category,date,cents,description,account,transfer})=>({id,type,category,date,cents,description,account:account||"Principal",transfer:transfer===true})),budgets:data.budgets.map(({month,category,cents})=>({month,category,cents}))};
 }
 let state = empty(), editing = null, loadProblem = false;
 function notice(message, error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
@@ -39,7 +39,7 @@ function amount(id){return Math.round(Number($(id).value)*100);}
 function month(){return $("month").value;}
 function monthly(){const account=$("account-filter").value;return state.transactions.filter(t=>t.date.startsWith(month()+"-")&&(!account||accountOf(t)===account));}
 function refreshAccounts(){const select=$("account-filter"),selected=select.value;const accounts=[...new Set(["Principal",...state.transactions.map(accountOf)])].sort((a,b)=>a.localeCompare(b,"fr"));select.replaceChildren(new Option("Tous les comptes",""),...accounts.map(a=>new Option(a,a)));select.value=accounts.includes(selected)?selected:"";$("accounts-list").replaceChildren(...accounts.map(a=>new Option(a)));$("account-summary").textContent=accounts.length+" compte(s) local(aux)";}
-function spendByCategory(rows){const totals={};for(const t of rows)if(t.type==="expense")totals[t.category]=(totals[t.category]||0)+t.cents;return totals;}
+function spendByCategory(rows){const totals={};for(const t of rows)if(t.type==="expense"&&!t.transfer)totals[t.category]=(totals[t.category]||0)+t.cents;return totals;}
 function bar(parent,label,value,ratio,over=false,note="",remove=null){
   const block=el("div"),title=el("div",undefined,"bar-title");
   title.append(el("span",label),el("strong",value));
@@ -50,11 +50,11 @@ function bar(parent,label,value,ratio,over=false,note="",remove=null){
 }
 function filtered(){
   const q=$("search").value.trim().toLocaleLowerCase("fr"), type=$("filter").value;
-  return monthly().filter(t=>(type==="all"||t.type===type)&&(!q||(t.description+" "+t.category).toLocaleLowerCase("fr").includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  return monthly().filter(t=>(type==="all"||(type==="transfer"?t.transfer:!t.transfer&&t.type===type))&&(!q||(t.description+" "+t.category).toLocaleLowerCase("fr").includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
 }
 function render(){
   refreshAccounts();
-  const rows=monthly(), income=rows.filter(t=>t.type==="income"), expenses=rows.filter(t=>t.type==="expense");
+  const rows=monthly(), income=rows.filter(t=>t.type==="income"&&!t.transfer), expenses=rows.filter(t=>t.type==="expense"&&!t.transfer);
   const sum=rows=>rows.reduce((s,t)=>s+t.cents,0), i=sum(income), e=sum(expenses);
   $("balance").textContent=money(i-e);$("income").textContent=money(i);$("expenses").textContent=money(e);
   $("income-count").textContent=income.length+" opération(s)";$("expense-count").textContent=expenses.length+" opération(s)";
@@ -70,17 +70,18 @@ function render(){
     const used=allAccountTotals[b.category]||0, remain=b.cents-used;
     bar(budgets,b.category,money(used)+" / "+money(b.cents),used/b.cents,remain<0,remain<0?"Dépassé de "+money(-remain):"Reste "+money(remain),()=>{if(confirm("Supprimer ce budget ?"))save({...state,budgets:state.budgets.filter(x=>x.month!==b.month||x.category!==b.category)},"Budget supprimé.");});
   }
+  renderAnalytics();
   const visible=filtered(), tbody=$("transactions");tbody.replaceChildren();
   $("results").textContent=visible.length+" opération(s) affichée(s)";
   if(!visible.length){const tr=el("tr"),td=el("td","Aucune opération à afficher.","muted");td.colSpan=6;tr.append(td);tbody.append(tr);}
   for(const t of visible){
     const tr=el("tr"), buttons=el("td");
-    tr.append(el("td",t.date.split("-").reverse().join("/")),el("td",t.description),el("td",accountOf(t)),el("td",t.category),el("td",(t.type==="income"?"+":"−")+money(t.cents),"right "+(t.type==="income"?"positive":"negative")));
+    tr.append(el("td",t.date.split("-").reverse().join("/")),el("td",t.description),el("td",accountOf(t)),el("td",t.transfer?"Transfert interne":t.category,t.transfer?"transfer-label":undefined),el("td",(t.type==="income"?"+":"−")+money(t.cents),"right "+(t.type==="income"?"positive":"negative")));
     buttons.append(action("Modifier",()=>edit(t)),action("Supprimer",()=>{if(confirm("Supprimer cette opération ?")){if(save({...state,transactions:state.transactions.filter(x=>x.id!==t.id)},"Opération supprimée.")&&editing===t.id)resetForm();}},"danger"));tr.append(buttons);tbody.append(tr);
   }
 }
 function resetForm(){editing=null;$("transaction-form").reset();$("type").value="expense";options($("category"),categories.expense);$("account").value=$("account-filter").value||"Principal";$("date").value=month()===dateLocal().slice(0,7)?dateLocal():month()+"-01";$("form-title").textContent="Nouvelle opération";$("save-transaction").textContent="Ajouter l'opération";$("cancel-edit").hidden=true;}
-function edit(t){editing=t.id;$("account").value=accountOf(t);$("type").value=t.type;options($("category"),categories[t.type]);$("category").value=t.category;$("amount").value=(t.cents/100).toFixed(2);$("date").value=t.date;$("description").value=t.description;$("form-title").textContent="Modifier l'opération";$("save-transaction").textContent="Enregistrer";$("cancel-edit").hidden=false;$("transaction-form").scrollIntoView({block:"center"});$("amount").focus();}
+function edit(t){editing=t.id;$("transfer").checked=!!t.transfer;$("account").value=accountOf(t);$("type").value=t.type;options($("category"),categories[t.type]);$("category").value=t.category;$("amount").value=(t.cents/100).toFixed(2);$("date").value=t.date;$("description").value=t.description;$("form-title").textContent="Modifier l'opération";$("save-transaction").textContent="Enregistrer";$("cancel-edit").hidden=false;$("transaction-form").scrollIntoView({block:"center"});$("amount").focus();}
 $("month").value=dateLocal().slice(0,7); options($("budget-category"),categories.expense);resetForm();
 $("month").addEventListener("change",()=>{if(!validMonth(month()))$("month").value=dateLocal().slice(0,7);resetForm();render();});
 $("type").addEventListener("change",()=>options($("category"),categories[$("type").value]));
@@ -88,7 +89,7 @@ $("cancel-edit").addEventListener("click",resetForm);
 $("transaction-form").addEventListener("submit",event=>{
   event.preventDefault();const cents=amount("amount"),description=$("description").value.trim(),date=$("date").value,account=$("account").value.trim();
   if(!validCents(cents)||!description||!validDate(date)||!account||account.length>60){notice("Vérifiez le montant, la date et le libellé.",true);return;}
-  const t={id:editing||crypto.randomUUID(),type:$("type").value,category:$("category").value,date,cents,description,account};
+  const t={id:editing||crypto.randomUUID(),type:$("type").value,category:$("category").value,date,cents,description,account,transfer:$("transfer").checked};
   const next=editing?state.transactions.map(x=>x.id===editing?t:x):[...state.transactions,t];
   if(save({...state,transactions:next},editing?"Opération modifiée.":"Opération ajoutée.")){$("month").value=date.slice(0,7);resetForm();render();}
 });
@@ -101,7 +102,7 @@ $("budget-form").addEventListener("submit",event=>{
 $("account-filter").addEventListener("change",()=>{resetForm();render();});$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type})),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function csvCell(value){let s=String(value);if(/^[\s]*[=+@\-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
-$("csv").addEventListener("click",()=>{const lines=[["Date","Type","Compte","Catégorie","Libellé","Montant EUR"].map(csvCell).join(";")];for(const t of filtered())lines.push([t.date,t.type==="income"?"Revenu":"Dépense",accountOf(t),t.category,t.description].map(csvCell).concat([(t.type==="expense"?"-":"")+(t.cents/100).toFixed(2).replace(".",",")]).join(";"));download("funds-"+month()+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Export CSV préparé.");});
+$("csv").addEventListener("click",()=>{const lines=[["Date","Type","Compte","Catégorie","Libellé","Montant EUR","Transfert interne"].map(csvCell).join(";")];for(const t of filtered())lines.push([t.date,t.type==="income"?"Revenu":"Dépense",accountOf(t),t.category,t.description].map(csvCell).concat([(t.type==="expense"?"-":"")+(t.cents/100).toFixed(2).replace(".",","),t.transfer?"Oui":"Non"]).join(";"));download("funds-"+month()+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Export CSV préparé.");});
 $("export").addEventListener("click",()=>{if(loadProblem)return notice("Les données locales sont illisibles. Restaurez une sauvegarde valide.",true);download("funds-backup-"+dateLocal()+".json",JSON.stringify(state,null,2),"application/json");notice("Sauvegarde préparée.");});
 $("import").addEventListener("click",()=>$("file").click());
 $("file").addEventListener("change",async()=>{const file=$("file").files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error("Fichier trop volumineux.");const data=validate(JSON.parse(await file.text()));if(confirm("Remplacer toutes les opérations et tous les budgets par cette sauvegarde ?")&&save(data,"Sauvegarde restaurée."))resetForm();}catch(e){notice("Import impossible : "+e.message,true);}finally{$("file").value="";}});
@@ -142,3 +143,33 @@ $("preview-import").addEventListener("click",async()=>{
   }catch(e){notice("Prévisualisation impossible : "+e.message,true);}finally{$("preview-import").disabled=false;}
 });
 $("confirm-import").addEventListener("click",()=>{if(!prepared?.length)return;const ids=new Set(state.transactions.map(t=>t.id)),fresh=prepared.filter(t=>!ids.has(t.id));if(!fresh.length){invalidatePreview();return notice("Ces opérations sont déjà présentes.");}if(!confirm("Importer "+fresh.length+" opération(s) dans le compte "+fresh[0].account+" ?"))return;if(save({...state,transactions:[...state.transactions,...fresh]},fresh.length+" opération(s) importée(s).")){$("month").value=fresh.map(t=>t.date).sort().at(-1).slice(0,7);$("account-filter").value=fresh[0].account;resetForm();render();invalidatePreview();}});
+
+function renderAnalytics(){
+  const account=$("account-filter").value;
+  const rows=state.transactions.filter(t=>!account||accountOf(t)===account);
+  const series=cashflow(rows,month()), chart=$("cashflow");chart.replaceChildren();
+  const max=Math.max(1,...series.flatMap(p=>[p.income,p.expense]));
+  const formatter=new Intl.DateTimeFormat("fr-FR",{month:"short",year:"2-digit",timeZone:"UTC"});
+  for(const p of series){
+    const period=el("div",undefined,"cash-period"), bars=el("div",undefined,"cash-bars");
+    const label=formatter.format(new Date(p.month+"-01T00:00:00Z"));
+    bars.setAttribute("role","img");bars.setAttribute("aria-label",label+(p.count?": revenus "+money(p.income)+", dépenses "+money(p.expense):": aucune donnée"));
+    for(const [key,cls] of [["income","cash-in"],["expense","cash-out"]]){const b=el("div",undefined,"cash-bar "+cls);b.style.height=(p[key]/max*100)+"%";b.title=(key==="income"?"Revenus ":"Dépenses ")+money(p[key]);bars.append(b);}
+    period.append(bars,el("span",label,"cash-month"),el("span",p.count?money(p.net):"—","cash-net "+(p.net<0?"negative":"positive")));chart.append(period);
+  }
+  const recurring=recurringExpenses(rows,month()), pending=remainingRecurring(recurring,dateLocal(),month());
+  $("recurring-total").textContent=recurring.length?money(recurring.reduce((s,r)=>s+r.cents,0)):"—";
+  $("recurring-upcoming").textContent=pending&&recurring.length?money(pending.upcoming):"—";
+  $("recurring-overdue").textContent=pending&&recurring.length?money(pending.overdue):"—";
+  const list=$("recurring-list");list.replaceChildren();
+  if(!recurring.length)list.append(el("p","Aucune récurrence détectée. Importez au moins trois mois complets de relevés.","empty"));
+  for(const r of recurring){
+    const row=el("div",undefined,"recurring-row"),merchant=el("div"),amount=el("div",undefined,"recurring-amount");
+    merchant.append(el("strong",r.label),el("small",r.account+" · "+r.category));
+    const status=r.paid?"Paiement retrouvé":r.due<dateLocal()?"Non retrouvé":"Estimé";
+    amount.append(el("strong",money(r.paid?r.paidCents:r.cents)),el("small",r.due.split("-").reverse().join("/")));
+    row.append(merchant,el("span",status,"recurring-status"),amount);list.append(row);
+  }
+}
+function highlightNav(){const hash=location.hash||"#overview";for(const a of document.querySelectorAll(".workspace-nav a")){if(a.hash===hash)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current");}}
+window.addEventListener("hashchange",highlightNav);highlightNav();

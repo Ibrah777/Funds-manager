@@ -1,0 +1,10 @@
+const test=require("node:test");const assert=require("node:assert/strict");const {shiftMonth,cashflow,recurringExpenses,remainingRecurring}=require("../analytics.js");
+const sample=["2026-08-03","2026-09-04","2026-10-03"].map(date=>({date,cents:1299,type:"expense",description:"Spotify",account:"Revolut",category:"Abonnements"}));
+test("year boundary",()=>assert.equal(shiftMonth("2026-01",-1),"2025-12"));
+test("cashflow ignores internal transfers",()=>assert.equal(cashflow([{date:"2026-11-02",type:"income",cents:10000},{date:"2026-11-03",type:"expense",cents:2000},{date:"2026-11-04",type:"expense",cents:3000,transfer:true}],"2026-11").at(-1).net,8000));
+test("monthly recurring expense",()=>{const r=recurringExpenses(sample,"2026-11");assert.equal(r.length,1);assert.equal(r[0].due,"2026-11-03");});
+test("paid recurring expense",()=>assert.equal(recurringExpenses([...sample,{...sample[0],date:"2026-11-03"}],"2026-11")[0].paid,true));
+test("insufficient history",()=>assert.equal(recurringExpenses(sample.slice(1),"2026-11").length,0));
+test("multiple purchases in a month",()=>assert.equal(recurringExpenses([...sample,{...sample[0],date:"2026-09-07"}],"2026-11").length,0));
+test("variable amount",()=>assert.equal(recurringExpenses(sample.map((t,i)=>i===1?{...t,cents:3000}:t),"2026-11").length,0));
+test("remaining estimates",()=>{const r=recurringExpenses(sample,"2026-11");assert.equal(remainingRecurring(r,"2026-11-02","2026-11").upcoming,1299);assert.equal(remainingRecurring(r,"2026-11-04","2026-11").overdue,1299);assert.equal(remainingRecurring(r,"2026-12-01","2026-11"),null);});
