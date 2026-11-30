@@ -96,3 +96,7 @@ OCR expérimental local via Tesseract.js 6.0.1, modèles français/anglais insta
 ## Version 0.19 — phases 0.15 à 0.19 regroupées
 
 Rapports mensuels et cumul annuel filtrés par compte, comparaison de périodes et export CSV ; règles locales de catégorisation ordonnées appliquées aux imports CSV et prévisualisation avant correction des transactions existantes ; scénarios de rendement et inflation à long terme ; registre indépendant de positions et allocation manuelle ; signaux financiers déterministes à partir des flux, budgets et renouvellements. Aucun conseil d'investissement, aucune cotation en direct, aucun ordre, aucune IA externe, aucune modification automatique des anciennes opérations. Format de sauvegarde enrichi avec valeurs par défaut pour les anciennes versions. Version bêta, non auditée ; voir [conditions de publication](docs/release-checklist.md).
+
+## Préparation de la version stable
+
+Les phases fonctionnelles planifiées sont désormais regroupées. La version 1.0 reste conditionnée aux validations de [la checklist](docs/release-checklist.md). Une première compilation Android 0.13 a réussi ; pour le dernier APK, consulter [Build Android APK](https://github.com/Ibrah777/Funds-manager/actions/workflows/android.yml). Les artefacts debug expirent et ne remplacent pas une distribution signée stable.
