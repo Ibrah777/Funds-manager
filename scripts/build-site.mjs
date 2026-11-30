@@ -17,7 +17,7 @@ html=html.replace(/<script src="\.\/(?:cloud|banking)\.js" defer><\/script>\s*/g
 html=html.replace('<script src="./app.js" defer></script>','<script src="./app.js" defer></script>\n<script src="./demo.js" defer></script>');
 html=html.replace('<section class="hero">','<section class="panel demo-banner"><p class="eyebrow">DÉMONSTRATION PUBLIQUE · DONNÉES FICTIVES UNIQUEMENT</p><p>Explorez le budget sans banque ni compte. Ne saisissez pas de données réelles : le stockage local n’est pas chiffré.</p><div class="actions"><button type="button" id="load-example">Charger un exemple fictif</button><a href="../">Site officiel</a><a href="../privacy.html">Confidentialité</a></div></section><section class="hero">');
 html=html.replace('Mode local par défaut. Exportez régulièrement vos données ; une sauvegarde serveur facultative est proposée sur une instance compatible.','Démonstration locale. Les exports sont non chiffrés. Utilisez des données fictives.');
-html=html.replace('v0.12 · Bêta · Mode local','v0.12 · Démonstration publique');
+html=html.replace('v0.13 · Bêta · Mode local','v0.13 · Démonstration publique');
 if(/id="(?:cloud|bank-sync|mobile-settings)"|src="\.\/(?:cloud|banking)\.js"/.test(html))throw Error('Private modules present');
 await writeFile(resolve(dest,'index.html'),html);
 let app=await readFile(resolve(root,'app.js'),'utf8');

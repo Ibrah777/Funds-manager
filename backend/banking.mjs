@@ -100,15 +100,15 @@ export function createBanking({db,key,origin,encrypt,decrypt,config,fetcher=fetc
     const ids=new Set(permitted.map(c=>c.id)),accounts=await call('users/me/accounts',token);
     if(!Array.isArray(accounts?.accounts))stop(502,'Liste de comptes invalide.');
     const snapshot=normalizeSnapshot(accounts.accounts.filter(a=>ids.has(a.id_connection)),await listTransactions(token));
-    const readAt=new Date().toISOString(),connections=permitted.map(c=>({id:c.id,state:c.state??null}));
+    const readAt=new Date().toISOString(),connectionStates=permitted.map(c=>({id:c.id,state:c.state??null}));
     // Do not advance baseline if the provider reports an unhealthy connection.
     const previous=db.prepare('SELECT payload FROM bank_snapshot_index WHERE user_id=?').get(id);
     const old=previous?decrypt(key,'bank-index:'+id,1,previous.payload):null;
     const current=snapshot.transactions.map(t=>({id:t.id,signature:digest(JSON.stringify([t.accountId,t.date,t.cents,t.description]))}));
-    const healthy=connections.every(c=>c.state===null);
+    const healthy=connectionStates.every(c=>c.state===null);
     const changes=healthy?{...compareBankSnapshots(old?.rows??null,current),previousReadAt:old?.readAt??null}:null;
     if(healthy)db.prepare('INSERT INTO bank_snapshot_index VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload').run(id,encrypt(key,'bank-index:'+id,1,{rows:current,readAt}));
-    return {...snapshot,connections,readAt,changes};
+    return {...snapshot,connections:connectionStates,readAt,changes};
    }
    if(action==='disconnect'){
     await call('users/me',token,'DELETE');

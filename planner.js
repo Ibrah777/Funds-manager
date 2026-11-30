@@ -56,4 +56,55 @@ function savingsProjection(initial,contribution,annualRate,months){
  const invested=initial+contribution*months;
  return {value,invested,gain:value-invested,rows};
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection};
+const currencyDigits={"EUR":2,"USD":2,"GBP":2,"CHF":2,"JPY":0,"CAD":2,"AUD":2,"CNY":2,"KRW":0,"BRL":2,"SEK":2,"NOK":2,"PLN":2,"INR":2};
+function currencyMinor(text,code){
+ if(!Object.hasOwn(currencyDigits,code))throw Error("Devise inconnue.");
+ const digits=currencyDigits[code],s=String(text).trim().replace(",",".");
+ if(!/^-?\d+(?:\.\d+)?$/.test(s)||((s.split(".")[1]||"").length>digits))throw Error("Montant incompatible avec la précision de la devise.");
+ const [whole,fraction=""]=s.replace(/^-/,"").split(".");
+ const n=(Number(whole)*10**digits+Number(fraction.padEnd(digits,"0")||0))*(s.startsWith("-")?-1:1);
+ if(!Number.isSafeInteger(n)||Math.abs(n)>10000000000)throw Error("Montant hors limites.");
+ return n;
+}
+
+function currencyEUR(minor,code,rate){
+ if(!Object.hasOwn(currencyDigits,code)||!Number.isSafeInteger(minor)||Math.abs(minor)>10000000000||!Number.isFinite(rate)||rate<=0||rate>1000000)throw Error("Montant ou taux invalide.");
+ const cents=Math.round(Math.abs(minor)/10**currencyDigits[code]*rate*100)*Math.sign(minor);
+ if(!Number.isSafeInteger(cents)||Math.abs(cents)>10000000000)throw Error("Contre-valeur hors limites.");
+ return cents;
+}
+
+function renewalDate(date,months,anchor){
+ const [y,m]=date.split("-").map(Number),d=new Date(0);d.setUTCFullYear(y,m-1+months,1);
+ const end=new Date(0);end.setUTCFullYear(d.getUTCFullYear(),d.getUTCMonth()+1,0);
+ d.setUTCDate(Math.min(anchor,end.getUTCDate()));return d.toISOString().slice(0,10);
+}
+
+function validateExtras(data){
+ const output={foreignAccounts:[],subscriptions:[]};
+ const text=(x,max)=>typeof x==="string"&&x.trim().length>0&&x.length<=max;
+ const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+ for(const type of Object.keys(output)){
+  const rows=data[type]===undefined?[]:data[type],ids=new Set();
+  if(!Array.isArray(rows)||rows.length>1000)throw Error("Données de devises ou abonnements invalides.");
+  for(const x of rows){
+   if(!x||!text(x.id,100)||ids.has(x.id)||!text(x.name,60))throw Error("Identifiant ou nom invalide.");
+   ids.add(x.id);
+   if(type==="foreignAccounts"){
+    if(x.currency==="EUR"||!Object.hasOwn(currencyDigits,x.currency)||!date(x.date))throw Error("Compte en devise invalide.");
+    currencyEUR(x.minor,x.currency,x.rate);
+    output[type].push({id:x.id,name:x.name,currency:x.currency,minor:x.minor,rate:x.rate,date:x.date});
+   }else{
+    if(!Number.isSafeInteger(x.cents)||x.cents<=0||x.cents>10000000000||![1,3,6,12].includes(x.interval)||!date(x.next)||!Number.isInteger(x.anchor)||x.anchor<1||x.anchor>31||!["active","paused","cancelled"].includes(x.status)||!text(x.account,60))throw Error("Abonnement invalide.");
+    output[type].push({id:x.id,name:x.name,cents:x.cents,interval:x.interval,next:x.next,anchor:x.anchor,status:x.status,account:x.account});
+   }
+  }
+ }
+ return output;
+}
+
+function subscriptionTotals(rows,today){
+ const active=rows.filter(x=>x.status==="active"),annual=active.reduce((s,x)=>s+x.cents*(12/x.interval),0);
+ return {annual,monthly:Math.round(annual/12),overdue:active.filter(x=>x.next<today).length,upcoming:active.filter(x=>x.next>=today&&x.next.slice(0,7)===today.slice(0,7)).reduce((s,x)=>s+x.cents,0)};
+}
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals};
