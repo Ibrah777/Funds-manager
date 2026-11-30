@@ -48,3 +48,23 @@ html[data-theme=dark]{--bg:#101916;--paper:#1b2923;--line:#34473f;--accent:#8bd5
 @media(max-width:1050px){main[data-view=operations],main[data-view=overview]{grid-template-columns:minmax(0,1fr)}main[data-view=overview]>#analytics,main[data-view=overview]>#spending{grid-column:1}main[data-view=operations] #transaction-entry{position:static}.account-strip .primary-link{margin-left:0}.workspace-nav a[data-route]{gap:8px;padding:10px 8px}}
 @media(max-width:760px){.topbar{height:auto;min-height:64px;flex-wrap:nowrap}.workspace-nav,body.native-app .workspace-nav{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;overflow:visible;padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));border-top:1px solid #ffffff20;background:var(--nav);z-index:10}.workspace-nav a[data-route]{padding:6px 2px;gap:4px;display:flex;flex-direction:column;justify-content:center;text-align:center;border-radius:7px;min-height:48px;min-width:0}.workspace-nav a[data-route] svg{width:21px;height:21px}.workspace-nav a[data-route] span{display:none}.workspace-nav a[data-route] small{display:block;font-size:9px;font-weight:600;white-space:nowrap;letter-spacing:-.02em}.nav-caption,.nav-foot{display:none}main[data-view],body.native-app main[data-view]{margin:0;padding:20px 14px 95px;gap:14px}footer,body.native-app footer{margin-left:0;padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}.hero{display:flex;flex-direction:column;align-items:stretch;gap:10px}.hero .month{max-width:none}.account-strip{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}.account-strip label,.account-strip>span{grid-column:1/-1;width:100%;padding:0}.account-strip>a{font-size:12px;min-width:0;text-align:center}.metrics{gap:8px}.metric strong{font-size:clamp(18px,5vw,25px)}.metric{padding:14px}.panel{padding:16px}.recent-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px}.recent-symbol{width:29px;height:29px}.recent-label strong,.recent-value strong{font-size:13px}main[data-view]>#notice{bottom:76px}section[id],main[id]{scroll-margin-top:12px}}
 @media(max-width:370px){.workspace-nav a[data-route] small{font-size:8px}.brand{font-size:15px}.topbar button{font-size:12px}}
+
+/* 0.10.1 — mobile transaction list and keyboard navigation */
+#workspace-title:focus{outline:none}#workspace-title:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:3px}
+button.recent-row{width:100%;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;font:inherit;min-height:60px}button.recent-row:hover{background:var(--soft);filter:none}button.recent-row:focus-visible{outline-offset:-2px}button.recent-row:last-child{border-bottom:0}
+.recent-row .recent-value{text-align:right}#transaction-entry .actions button:first-child{flex:1}
+@media(max-width:600px){
+ #operations .table-wrap{overflow:visible}#operations table,#operations tbody{display:block;width:100%;min-width:0}#operations thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #operations .transaction-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:3px 12px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+ #operations .transaction-row td{padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+ #operations .transaction-row td:nth-child(2){grid-column:1;grid-row:1;font-size:15px;font-weight:650}
+ #operations .transaction-row td:nth-child(5){grid-column:2;grid-row:1;font-weight:700;font-size:15px}
+ #operations .transaction-row td:nth-child(1){grid-column:2;grid-row:2;text-align:right;color:var(--muted);font-size:11px}
+ #operations .transaction-row td:nth-child(3){grid-column:1;grid-row:2;color:var(--muted);font-size:12px}
+ #operations .transaction-row td:nth-child(4){grid-column:1;grid-row:3;color:var(--muted);font-size:12px}
+ #operations .transaction-row td:nth-child(6){grid-column:1/-1;display:flex;justify-content:flex-end;gap:6px;margin-top:3px}
+ #operations .transaction-row td:nth-child(6) button{min-height:40px;margin:0}
+ #operations tbody>tr:not(.transaction-row){display:block}#operations tbody>tr:not(.transaction-row) td{display:block}
+ #operations .filters{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.account-strip .primary-link{min-height:44px}
+ main[data-view]{padding-bottom:calc(95px + env(safe-area-inset-bottom,0px))}
+}

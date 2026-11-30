@@ -63,3 +63,7 @@ La CI du commit af6a2f6 a validé les contrôles syntaxiques, tests Node, bundle
 ## Version 0.10 — espaces de travail
 
 Six espaces indépendants : accueil, transactions, comptes, patrimoine, planification et paramètres. Navigation latérale sur ordinateur et barre inférieure sur mobile, activité récente, raccourcis d'ajout et d'import, filtres conservés entre écrans, compatibilité avec les anciens liens internes. Aucun changement de format des données. Démonstration publique et bundle natif utilisent la même interface. Les nouveaux tests Chromium couvrent le changement d'espace et la navigation mobile simulée ; la validation visuelle sur appareils réels reste à effectuer.
+
+## Version 0.10.1 — expérience mobile et démonstration
+
+Historique réorganisé en liste sur petit écran sans défilement horizontal du tableau, accès direct à la modification depuis les opérations récentes, libellés accessibles de navigation et test Chromium dédié à la démonstration isolée. Le format des données n'est pas modifié. Les tests de la nouvelle version doivent être vérifiés dans Actions ; aucun appareil natif réel n'a encore été validé.
