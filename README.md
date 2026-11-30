@@ -39,3 +39,7 @@ Tests : `node --test tests/*.test.cjs`.
 ## Version 0.5 — planification et simulateurs
 
 Calendrier financier mensuel, échéances manuelles avec statut réalisé, projection de liquidités à la fin du mois actuel, simulateurs de crédit amortissable et d'épargne composée avec exports CSV. La projection utilise les soldes de référence actualisés par les transactions importées et les échéances non réalisées entre aujourd'hui et la fin du mois ; les échéances passées non réalisées sont signalées mais exclues. Aucune échéance ne crée de transaction automatiquement. La projection est partielle et nécessite un rapprochement manuel pour éviter de compter deux fois une opération déjà importée. Aucun rendement garanti, crédit hors frais/assurance, intérêts mensuels arrondis au centime. Les anciennes sauvegardes restent compatibles.
+
+## Version 0.6 — espace privé facultatif
+
+Backend Node.js 24 avec SQLite, comptes et sessions, sauvegardes financières AES-256-GCM, séparation des utilisateurs, contrôle de révision et suppression du compte. Le mode statique reste utilisable sans serveur ; aucune sauvegarde n'est envoyée automatiquement. Voir [le guide de déploiement et les limites](docs/backend.md). Ce prototype n'est pas audité et ne doit pas recevoir de données bancaires réelles avant validation. Pas encore d'intégration Open Banking.
