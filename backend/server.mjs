@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const derive=promisify(scrypt), LIMIT=2*1024*1024, SESSION_MS=43200000;
 const files=['index.html','style.css','app.js','bank-import.js','analytics.js','wealth.js','planner.js','cloud.js','banking.js','bank-callback.html','bank-callback.js','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'];
-const types={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',webmanifest:'application/manifest+json',svg:'image/svg+xml',png:'image/png'};
+const types={wasm:'application/wasm',gz:'application/octet-stream',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',webmanifest:'application/manifest+json',svg:'image/svg+xml',png:'image/png'};
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const validPassword=p=>typeof p==='string'&&p.length>=12&&Buffer.byteLength(p)<=256;
 class HttpError extends Error{constructor(status,message){super(message);this.status=status;}}
@@ -69,13 +69,13 @@ export function createServer({origin,key,dataDir,registration=false,bankConfig=n
  const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
   try{
    const path=new URL(req.url,'http://localhost').pathname;
    if(!path.startsWith('/api/')){
     const file=path==='/'?'index.html':path.slice(1);
-    if(!files.includes(file)||!['GET','HEAD'].includes(req.method))fail(404,'Introuvable.');
+    if((!files.includes(file)&&!/^ocr\/(?:tesseract\.min\.js|worker\.min\.js|core\/tesseract-core(?:-[a-z]+)*\.wasm(?:\.js)?|lang\/(?:fra|eng)\.traineddata\.gz)$/.test(file))||!['GET','HEAD'].includes(req.method))fail(404,'Introuvable.');
     const content=readFileSync(resolve(root,file));res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)],'Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:content);return;
    }
    res.setHeader('Cache-Control','no-store');

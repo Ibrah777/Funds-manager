@@ -1,0 +1,4 @@
+const test=require('node:test');const assert=require('node:assert/strict');const {parseReceiptText}=require('../planner.js');
+test('French receipt prefers final tax-inclusive total',()=>{const r=parseReceiptText('MARCHE TEST\n30/11/2026\nSOUS TOTAL 12,00\nTOTAL HT 10,00\nTOTAL TTC 14,40 EUR\nTVA 2,40');assert.equal(r.merchant,'MARCHE TEST');assert.equal(r.date,'2026-11-30');assert.equal(r.cents,1440);});
+test('foreign currency or conflicting totals require review',()=>{assert.equal(parseReceiptText('SHOP\nTOTAL 12.50 USD').cents,null);assert.equal(parseReceiptText('SHOP\nTOTAL 12,50\nTOTAL 13,50').cents,null);});
+test('invalid date, thousands separators, subtotal exclusion',()=>{assert.equal(parseReceiptText('SHOP\n31/02/2026\nTOTAL 1,00').date,'');assert.equal(parseReceiptText('SHOP\nTOTAL TTC 1 234,56 EUR').cents,123456);assert.equal(parseReceiptText('SHOP\nSOUS TOTAL 2,00').cents,null);});

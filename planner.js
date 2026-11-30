@@ -107,4 +107,24 @@ function subscriptionTotals(rows,today){
  const active=rows.filter(x=>x.status==="active"),annual=active.reduce((s,x)=>s+x.cents*(12/x.interval),0);
  return {annual,monthly:Math.round(annual/12),overdue:active.filter(x=>x.next<today).length,upcoming:active.filter(x=>x.next>=today&&x.next.slice(0,7)===today.slice(0,7)).reduce((s,x)=>s+x.cents,0)};
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals};
+function parseReceiptText(raw){
+ const lines=String(raw||"").slice(0,20000).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,250);
+ const normalize=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const totals=[],dates=new Set();
+ const foreign=lines.some(l=>/\b(?:USD|GBP|CHF|JPY|CAD|AUD|CNY|KRW|BRL|SEK|NOK|PLN|INR)\b|[$£¥]/i.test(l));
+ for(const line of lines){
+  const n=normalize(line);
+  if(!/\b(?:sous[\s-]*total|sub[\s-]*total|total\s+(?:ht|tva|tax|remise|articles)|tva|monnaie|change|rendu|economies|discount)\b/.test(n)&&/\b(?:total\s+(?:ttc|a payer|du|paid)|net a payer|montant\s+(?:paye|total|debite)|grand total|amount due|total)\b/.test(n)){
+   const matches=[...line.matchAll(/(?:^|[^\d.,-])(\d{1,7}(?:[ \u00a0\u202f]\d{3})*[,.]\d{2})(?![\d.,])/g)];
+   if(matches.length===1){const cents=Math.round(Number(matches[0][1].replace(/[ \u00a0\u202f]/g,"").replace(",","."))*100);if(Number.isSafeInteger(cents)&&cents>0&&cents<=10000000000)totals.push({cents,strong:/\b(?:ttc|a payer|net a payer|grand total|amount due|montant paye)\b/.test(n)});}
+  }
+  for(const m of line.matchAll(/\b(?:(\d{4})[-/](\d{2})[-/](\d{2})|(\d{2})[./-](\d{2})[./-](\d{4}))\b/g)){
+   const date=m[1]?m[1]+"-"+m[2]+"-"+m[3]:m[6]+"-"+m[5]+"-"+m[4];
+   if(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date)dates.add(date);
+  }
+ }
+ const strong=totals.filter(t=>t.strong),values=[...new Set((strong.length?strong:totals).map(t=>t.cents))];
+ const merchant=lines.slice(0,6).find(l=>/[a-zÀ-ÿ]{3}/i.test(l)&&!/\b(?:ticket|receipt|facture|date|siret|tva|total|bienvenue|merci|www|tel|telephone)\b/i.test(l)&&!/\d{4}/.test(l))||"";
+ return {merchant:merchant.slice(0,120),date:dates.size===1?[...dates][0]:"",cents:!foreign&&values.length===1?values[0]:null,candidates:values.slice(0,10),foreign,ambiguous:values.length>1||dates.size>1};
+}
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText};

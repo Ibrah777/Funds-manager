@@ -15,3 +15,5 @@ ios/
 *.mobileprovision
 
 public-dist/
+
+/ocr/

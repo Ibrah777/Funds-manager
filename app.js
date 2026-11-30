@@ -192,10 +192,10 @@ function renderAnalytics(){
   }
 }
 
-const workspaceViews={"overview":{"title":"Vue d’ensemble","description":"L’essentiel de vos finances pour la période choisie.","sections":[".metrics","#analytics","#spending","#recent"]},"operations":{"title":"Transactions","description":"Enregistrez, recherchez et corrigez vos mouvements.","sections":["#transaction-entry","#operations","#reconciliation"]},"banking":{"title":"Comptes et imports","description":"Importez vos relevés et gérez les connexions de démonstration disponibles.","sections":["#banking","#bank-sync"]},"wealth":{"title":"Patrimoine","description":"Soldes déclarés, actifs, dettes et objectifs d’épargne.","sections":["#wealth","#foreign-accounts","#goals"]},"planning":{"title":"Planification","description":"Budgets, échéances, dépenses récurrentes et simulations.","sections":["#planning","#calendar","#subscriptions","#subscription-register","#simulators"]},"data":{"title":"Paramètres","description":"Préférences, sauvegardes et confidentialité de vos données.","sections":["#data","#cloud","#mobile-settings"]}};
+const workspaceViews={"overview":{"title":"Vue d’ensemble","description":"L’essentiel de vos finances pour la période choisie.","sections":[".metrics","#analytics","#spending","#recent"]},"operations":{"title":"Transactions","description":"Enregistrez, recherchez et corrigez vos mouvements.","sections":["#receipt-scanner","#transaction-entry","#operations","#reconciliation"]},"banking":{"title":"Comptes et imports","description":"Importez vos relevés et gérez les connexions de démonstration disponibles.","sections":["#banking","#bank-sync"]},"wealth":{"title":"Patrimoine","description":"Soldes déclarés, actifs, dettes et objectifs d’épargne.","sections":["#wealth","#foreign-accounts","#goals"]},"planning":{"title":"Planification","description":"Budgets, échéances, dépenses récurrentes et simulations.","sections":["#planning","#calendar","#subscriptions","#subscription-register","#simulators"]},"data":{"title":"Paramètres","description":"Préférences, sauvegardes et confidentialité de vos données.","sections":["#data","#cloud","#mobile-settings"]}};
 function routeFor(hash){
  const id=String(hash||"").replace(/^#/,"");
- const aliases={"foreign-accounts":"wealth","subscription-register":"planning",reconciliation:"operations",analytics:"overview",spending:"overview",recent:"overview",subscriptions:"planning",calendar:"planning",simulators:"planning","bank-sync":"banking",goals:"wealth",cloud:"data","mobile-settings":"data","transaction-entry":"operations"};
+ const aliases={"receipt-scanner":"operations","foreign-accounts":"wealth","subscription-register":"planning",reconciliation:"operations",analytics:"overview",spending:"overview",recent:"overview",subscriptions:"planning",calendar:"planning",simulators:"planning","bank-sync":"banking",goals:"wealth",cloud:"data","mobile-settings":"data","transaction-entry":"operations"};
  return ["overview","operations","banking","wealth","planning","data"].includes(id)?id:(Object.hasOwn(aliases,id)?aliases[id]:"overview");
 }
 function showWorkspace(hash=location.hash,scroll=false){
@@ -354,7 +354,7 @@ function exportSimulation(name,header,rows){const lines=[header.join(";"),...row
 $("loan-export").addEventListener("click",()=>{if(lastLoan)exportSimulation("echeancier-credit.csv",["Mois","Echeance EUR","Interets EUR","Capital EUR","Restant EUR"],lastLoan.rows.map(x=>[x.month,x.payment,x.interest,x.capital,x.remaining]));});
 $("savings-export").addEventListener("click",()=>{if(lastSavings)exportSimulation("projection-epargne.csv",["Mois","Valeur EUR","Versements EUR"],lastSavings.rows.map(x=>[x.month,x.value,x.contributed]));});
 
-function resetAllEditors(){historyPage=0;resetForm();for(const t of ["assets","debts","goals"])resetWealthForm(t);resetSchedule();invalidatePreview();bankData=null;bankFileGeneration++;$("bank-file").value="";$("bank-mapping").hidden=true;$("account-balance-form").reset();$("balance-date").value=dateLocal();resetExtra("fx");resetExtra("sub");render();}
+function resetAllEditors(){historyPage=0;resetForm();for(const t of ["assets","debts","goals"])resetWealthForm(t);resetSchedule();invalidatePreview();bankData=null;bankFileGeneration++;$("bank-file").value="";$("bank-mapping").hidden=true;$("account-balance-form").reset();$("balance-date").value=dateLocal();resetExtra("fx");resetExtra("sub");clearReceipt();render();}
 function renderReconciliation(){
  const list=$("reconciliation-list"),items=reconciliationSuggestions(state.transactions,month()),byId=new Map(state.transactions.map(t=>[t.id,t]));
  list.replaceChildren();$("reconciliation-summary").textContent=items.length?items.length+" suggestion(s), au maximum 200. Vérifiez les détails.":"Aucun rapprochement évident pour cette période.";
@@ -413,5 +413,58 @@ function renderExtras(){
   controls.append(action("Modifier",()=>editExtra("sub",x)),action("Supprimer",()=>removeExtra("sub",x),"danger"));row.append(label,value,controls);subs.append(row);
  }
 }
+let receiptFile=null,receiptBusy=false,receiptGeneration=0,receiptWorker=null,ocrLibrary=null;
+const receiptStatus=s=>{$("receipt-status").textContent=s;};
+function clearReceipt(){
+ receiptGeneration++;receiptFile=null;$("receipt-image").value="";$("receipt-camera").value="";$("receipt-text").value="";$("receipt-merchant").value="";$("receipt-date").value="";$("receipt-total").value="";$("receipt-result").hidden=true;$("receipt-scan").disabled=true;receiptStatus("");
+ // Invalidate pending results; the worker terminates in finally after its current job.
+}
+for(const id of ["receipt-image","receipt-camera"])$(id).addEventListener("change",()=>{
+ const file=$(id).files[0];clearReceipt();
+ if(!file)return;
+ if(file.size>10*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)){receiptStatus("Choisissez une image JPEG, PNG ou WebP de moins de 10 Mo.");return;}
+ receiptFile=file;receiptStatus("Image sélectionnée. Lancez l’analyse.");$("receipt-scan").disabled=receiptBusy;
+});
+$("receipt-clear").addEventListener("click",clearReceipt);
+function populateReceipt(){
+ const result=parseReceiptText($("receipt-text").value);
+ $("receipt-merchant").value=result.merchant;$("receipt-date").value=result.date;$("receipt-total").value=result.cents===null?"":(result.cents/100).toFixed(2);
+ $("receipt-warning").textContent=result.foreign?"Devise étrangère possible : saisissez vous-même le montant réellement payé en EUR.":result.ambiguous||result.cents===null||!result.date?"Informations incomplètes ou ambiguës : vérifiez la date et le total sur le ticket.":"Informations suggérées, vérifiez chaque champ sur le ticket.";
+ $("receipt-result").hidden=false;
+}
+$("receipt-parse").addEventListener("click",populateReceipt);
+function loadOCR(){
+ if(window.Tesseract?.createWorker)return Promise.resolve(window.Tesseract);
+ if(!ocrLibrary)ocrLibrary=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src="./ocr/tesseract.min.js";script.onload=()=>window.Tesseract?.createWorker?resolve(window.Tesseract):reject(Error("Moteur OCR indisponible."));script.onerror=()=>{script.remove();reject(Error("Moteur OCR non préparé. Lancez npm run ocr:prepare ou utilisez le build public/mobile."));};document.head.append(script);
+ }).catch(e=>{ocrLibrary=null;throw e;});
+ return ocrLibrary;
+}
+$("receipt-scan").addEventListener("click",async()=>{
+ if(!receiptFile||receiptBusy)return;
+ const generation=receiptGeneration,file=receiptFile;receiptBusy=true;$("receipt-scan").disabled=true;$("receipt-result").hidden=true;$("receipt-text").value="";
+ let worker=null,bitmap=null,canvas=null;
+ try{
+  receiptStatus("Préparation du moteur de reconnaissance…");
+  const engine=await loadOCR();if(generation!==receiptGeneration)return;
+  bitmap=await createImageBitmap(file);
+  if(bitmap.width*bitmap.height>40000000)throw Error("Image trop grande. Réduisez sa résolution.");
+  const factor=Math.min(1,2200/Math.max(bitmap.width,bitmap.height));canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*factor));canvas.height=Math.max(1,Math.round(bitmap.height*factor));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();bitmap=null;
+  const path=p=>new URL("./ocr/"+p,location.href).href;
+  worker=await engine.createWorker(["fra","eng"],1,{workerPath:path("worker.min.js"),corePath:path("core"),langPath:path("lang"),workerBlobURL:false,cacheMethod:"none",logger:m=>{if(generation===receiptGeneration&&m.status==="recognizing text")receiptStatus("Reconnaissance : "+Math.round(m.progress*100)+" %");}});
+  if(generation!==receiptGeneration)return;receiptWorker=worker;
+  const result=await worker.recognize(canvas.toDataURL("image/png"));
+  if(generation!==receiptGeneration)return;
+  $("receipt-text").value=String(result.data.text||"").slice(0,20000);populateReceipt();receiptStatus("Reconnaissance terminée. Vérifiez les informations.");
+ }catch(e){if(generation===receiptGeneration)receiptStatus("Reconnaissance impossible : "+e.message+" Vous pouvez coller le texte manuellement.");}
+ finally{if(bitmap)bitmap.close();if(canvas){canvas.width=0;canvas.height=0;}if(worker)await worker.terminate().catch(()=>{});if(receiptWorker===worker)receiptWorker=null;receiptBusy=false;$("receipt-scan").disabled=!receiptFile;}
+});
+$("receipt-apply").addEventListener("click",()=>{
+ const merchant=$("receipt-merchant").value.trim(),date=$("receipt-date").value,cents=amount("receipt-total");
+ if(!merchant||!validDate(date)||!validCents(cents))return receiptStatus("Vérifiez le commerçant, la date et le montant en euros.");
+ if(!confirm("Préremplir une nouvelle dépense ? La saisie en cours sera remplacée, sans modifier les transactions enregistrées."))return;
+ $("month").value=date.slice(0,7);resetForm();$("type").value="expense";$("category").value=classify(merchant,"expense");$("description").value=merchant;$("date").value=date;$("amount").value=(cents/100).toFixed(2);
+ clearReceipt();location.hash="transaction-entry";showWorkspace("#transaction-entry",true);$("amount").focus({preventScroll:true});notice("Dépense préremplie. Vérifiez et enregistrez manuellement.");
+});
 render();
 showWorkspace(location.hash);
