@@ -79,3 +79,12 @@ Suggestions locales de virements internes (montant identique, comptes distincts,
 ## Version 0.13 — devises et abonnements déclarés
 
 Montant d'origine facultatif pour une transaction, 13 devises étrangères et EUR, précision des unités monétaires (JPY/KRW sans décimales), montant EUR effectivement débité à renseigner séparément. Soldes étrangers déclarés et valorisés avec taux manuel EUR/unité : total indépendant, sans inclusion dans le patrimoine EUR ni recalcul automatique. Registre d'abonnements mensuels, trimestriels, semestriels et annuels, états actif/pause/résilié, coût mensuel/annuel, dates de renouvellement conservant leur jour d'ancrage et confirmation manuelle. Aucune dépense ou échéance créée automatiquement, aucune résiliation auprès du prestataire. Sauvegardes historiques compatibles. Correction de la déclaration en double du backend bancaire v0.12. Pas de flux de taux ni d'import CSV multidevise automatique, ni de compte bancaire réel connecté.
+
+
+## Installer la bêta sans localhost
+
+**Web :** activer GitHub Pages dans Settings > Pages, Source = GitHub Actions. Lancer [Publish public demo](https://github.com/Ibrah777/Funds-manager/actions/workflows/pages.yml) et ouvrir l'adresse indiquée par le déploiement. La démonstration est locale au navigateur et destinée aux données fictives.
+
+**Android :** ouvrir [Build Android APK](https://github.com/Ibrah777/Funds-manager/actions/workflows/android.yml). Après une exécution réussie, télécharger l'artefact Funds-Manager-Android-beta (connexion GitHub nécessaire), extraire Funds-Manager-beta.apk, et installer sur un appareil Android compatible. Aucun serveur local ni ordinateur à laisser allumé. Le SHA256SUMS.txt permet de vérifier l'intégrité de l'APK. Ne pas désactiver les protections système globalement ; autoriser uniquement l'installation de cette application de test si nécessaire.
+
+Ce binaire de développement est signé avec une clé debug éphémère de la CI ; deux builds peuvent avoir des signatures différentes. Ne pas désinstaller une version contenant des données non sauvegardées. Une clé de distribution stable et protégée est nécessaire pour les mises à jour et Google Play. Ne saisir que des données fictives avant audit et tests sur appareil. Aucun APK iOS, accès bancaire réel ou synchronisation serveur dans ce build.
