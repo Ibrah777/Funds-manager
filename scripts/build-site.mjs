@@ -1,0 +1,37 @@
+import { mkdir,rm,readFile,writeFile,copyFile,readdir } from 'node:fs/promises';
+import { resolve,dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),dist=resolve(root,'public-dist'),dest=resolve(dist,'app');
+await rm(dist,{recursive:true,force:true});await mkdir(dest,{recursive:true});
+for(const f of ['index.html','site.css','privacy.html','guide.html','exemple.csv'])await copyFile(resolve(root,'site',f),resolve(dist,f));
+await copyFile(resolve(root,'icon.svg'),resolve(dist,'icon.svg'));
+for(const f of ['style.css','bank-import.js','analytics.js','wealth.js','planner.js','icon.svg','icon-192.png','icon-512.png','manifest.webmanifest'])await copyFile(resolve(root,f),resolve(dest,f));
+await copyFile(resolve(root,'site/demo.js'),resolve(dest,'demo.js'));
+let html=await readFile(resolve(root,'index.html'),'utf8');
+for(const id of ['bank-sync','cloud','mobile-settings']){
+ const re=new RegExp('<section class="panel" id="'+id+'"[^>]*>[\\s\\S]*?<\\/section>');
+ if(!re.test(html))throw Error('Missing private section '+id);
+ html=html.replace(re,'');
+}
+html=html.replace(/<script src="\.\/(?:cloud|banking)\.js" defer><\/script>\s*/g,'').replace(/<a href="#(?:cloud|bank-sync)">[^<]*<\/a>/g,'');
+html=html.replace('<script src="./app.js" defer></script>','<script src="./app.js" defer></script>\n<script src="./demo.js" defer></script>');
+html=html.replace('<section class="hero">','<section class="panel demo-banner"><p class="eyebrow">DÉMONSTRATION PUBLIQUE · DONNÉES FICTIVES UNIQUEMENT</p><p>Explorez le budget sans banque ni compte. Ne saisissez pas de données réelles : le stockage local n’est pas chiffré.</p><div class="actions"><button type="button" id="load-example">Charger un exemple fictif</button><a href="../">Site officiel</a><a href="../privacy.html">Confidentialité</a></div></section><section class="hero">');
+html=html.replace('Mode local par défaut. Exportez régulièrement vos données ; une sauvegarde serveur facultative est proposée sur une instance compatible.','Démonstration locale. Les exports sont non chiffrés. Utilisez des données fictives.');
+html=html.replace('v0.9 · Bêta · Mode local','v0.9 · Démonstration publique');
+if(/id="(?:cloud|bank-sync|mobile-settings)"|src="\.\/(?:cloud|banking)\.js"/.test(html))throw Error('Private modules present');
+await writeFile(resolve(dest,'index.html'),html);
+let app=await readFile(resolve(root,'app.js'),'utf8');
+if(!app.includes('const KEY = "funds-manager-v1";'))throw Error('Storage key changed');
+app=app.replace('const KEY = "funds-manager-v1";','const KEY = "funds-demo-v1";').replaceAll('"funds-theme"','"funds-demo-theme"');
+await writeFile(resolve(dest,'app.js'),app);
+let worker=await readFile(resolve(root,'sw.js'),'utf8');
+worker=worker.replaceAll('funds-manager-','funds-demo-').replace('"./cloud.js","./banking.js",','"./demo.js",');
+await writeFile(resolve(dest,'sw.js'),worker);
+const manifest=JSON.parse(await readFile(resolve(dest,'manifest.webmanifest'),'utf8'));
+manifest.name='Funds Manager — Démonstration';manifest.short_name='Funds Démo';
+await writeFile(resolve(dest,'manifest.webmanifest'),JSON.stringify(manifest,null,2));
+await writeFile(resolve(dist,'.nojekyll'),'');
+const allowed=['app','index.html','site.css','privacy.html','guide.html','exemple.csv','icon.svg','.nojekyll'];
+if((await readdir(dist)).some(x=>!allowed.includes(x)))throw Error('Unexpected public file');
+for(const f of worker.matchAll(/"\.\/([^"]+)"/g))await readFile(resolve(dest,f[1]));
+console.log('Public demo ready in public-dist (no backend or bank connector).');

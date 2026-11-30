@@ -12,7 +12,8 @@
     "mobile:android": "npm run mobile:build && cap sync android",
     "mobile:ios": "npm run mobile:build && cap sync ios",
     "check": "node scripts/check.mjs",
-    "test:browser": "node --test tests/browser.e2e.mjs"
+    "test:browser": "node --test tests/browser.e2e.mjs",
+    "site:build": "node scripts/build-site.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",

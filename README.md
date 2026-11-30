@@ -8,7 +8,7 @@ Servir le dossier avec `python -m http.server 8000`, puis ouvrir http://localhos
 
 ## Publication
 
-Dans GitHub, ouvrir Settings → Pages → Deploy from a branch → main / (root) → Save. Le site sera disponible sous `https://ibrah777.github.io/Funds-manager/` après déploiement. HTTPS est nécessaire au service worker (localhost excepté). Sur iOS, utiliser Safari → Partager → Sur l’écran d’accueil ; sur Android et ordinateur, utiliser l’option Installer du navigateur compatible.
+La démonstration publique est générée avec `npm run site:build`. Dans GitHub, choisir Settings → Pages → Source → GitHub Actions, puis lancer le workflow Publish public demo. Adresse prévue après déploiement réussi : `https://ibrah777.github.io/Funds-manager/`. HTTPS est nécessaire au service worker (localhost excepté). Sur iOS, utiliser Safari → Partager → Sur l’écran d’accueil ; sur Android et ordinateur, utiliser l’option Installer du navigateur compatible.
 
 ## Confidentialité
 
@@ -55,3 +55,7 @@ Préparation Capacitor 8 pour Android et iOS, rappels locaux optionnels, export/
 ## Version 0.9 — bêta et fiabilité
 
 Historique paginé (50 opérations), recherche sans recalcul complet des analyses, validation stricte CSV, protection des données locales illisibles contre l'écrasement involontaire, remise à zéro des formulaires à la restauration, cache PWA versionné et vérifications syntaxiques. Les tests de navigateur et la compilation mobile doivent être validés en CI ; la publication en production, le stockage natif sécurisé et l'accès bancaire réel restent bloqués jusqu'à validation. Voir [critères de publication](docs/release-checklist.md).
+
+## Prépublication — bêta publique 0.9
+
+La CI du commit af6a2f6 a validé les contrôles syntaxiques, tests Node, bundle mobile et parcours Chromium. La vitrine et le build de démonstration sont séparés du backend, avec données fictives et espace de stockage distinct. Voir [publication](docs/publication.md). La version 1.0, les binaires natifs signés et la connexion réelle aux banques restent en attente.

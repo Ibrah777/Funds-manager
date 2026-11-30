@@ -13,3 +13,5 @@ ios/
 *.keystore
 *.p12
 *.mobileprovision
+
+public-dist/
