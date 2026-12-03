@@ -262,4 +262,46 @@ function validateAdvanced(data){
    output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date,...(history.length?{history:history.map(h=>({date:h.date,cost:h.cost,value:h.value}))}:{})});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentDashboard,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced};
+const BACKUP_LIMIT=15*1024*1024;
+const BACKUP_ROUNDS=600000;
+function backupCrypto(){
+ const api=globalThis.crypto;
+ if(!api?.subtle||!api.getRandomValues)throw Error("Chiffrement indisponible : utilisez HTTPS ou localhost sur un navigateur compatible.");
+ return api;
+}
+function backupBase64(bytes){
+ let binary="";
+ for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+ return btoa(binary);
+}
+function backupDecode(value,max){
+ if(typeof value!=="string"||value.length>4*Math.ceil(max/3)||value.length%4||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error("Sauvegarde chiffrée invalide.");
+ let bytes;
+ try{bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));}catch{throw Error("Sauvegarde chiffrée invalide.");}
+ if(bytes.length>max||backupBase64(bytes)!==value)throw Error("Sauvegarde chiffrée invalide.");
+ return bytes;
+}
+async function backupKey(api,password,salt){
+ if(typeof password!=="string"||password.length<12||password.length>256)throw Error("Mot de passe de 12 à 256 caractères requis.");
+ const material=await api.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+ return api.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:BACKUP_ROUNDS},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+const backupAAD=()=>new TextEncoder().encode("Funds Manager backup v1");
+async function encryptBackup(data,password){
+ const api=backupCrypto(),plain=new TextEncoder().encode(JSON.stringify(data));
+ if(plain.length>BACKUP_LIMIT)throw Error("Sauvegarde trop volumineuse.");
+ const salt=api.getRandomValues(new Uint8Array(16)),iv=api.getRandomValues(new Uint8Array(12)),key=await backupKey(api,password,salt);
+ const ciphertext=await api.subtle.encrypt({name:"AES-GCM",iv,additionalData:backupAAD(),tagLength:128},key,plain);
+ return {format:"funds-encrypted-backup",version:1,kdf:"PBKDF2-SHA256",iterations:BACKUP_ROUNDS,cipher:"AES-256-GCM",salt:backupBase64(salt),iv:backupBase64(iv),data:backupBase64(new Uint8Array(ciphertext))};
+}
+async function decryptBackup(envelope,password){
+ if(!envelope||envelope.format!=="funds-encrypted-backup"||envelope.version!==1||envelope.kdf!=="PBKDF2-SHA256"||envelope.iterations!==BACKUP_ROUNDS||envelope.cipher!=="AES-256-GCM")throw Error("Format de sauvegarde chiffrée non reconnu.");
+ const salt=backupDecode(envelope.salt,16),iv=backupDecode(envelope.iv,12),data=backupDecode(envelope.data,BACKUP_LIMIT+16);
+ if(salt.length!==16||iv.length!==12||data.length<16)throw Error("Sauvegarde chiffrée invalide.");
+ const api=backupCrypto(),key=await backupKey(api,password,salt);
+ let plain;
+ try{plain=await api.subtle.decrypt({name:"AES-GCM",iv,additionalData:backupAAD(),tagLength:128},key,data);}catch{throw Error("Mot de passe incorrect ou fichier altéré.");}
+ try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain));}catch{throw Error("Contenu de sauvegarde invalide.");}
+}
+
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentDashboard,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced,encryptBackup,decryptBackup};
