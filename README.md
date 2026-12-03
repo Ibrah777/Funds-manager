@@ -112,3 +112,7 @@ Sélection d’une position pour tracer son coût et sa valeur déclarés sur un
 ### Dividendes et concentration
 
 Registre indépendant des distributions encaissées, en EUR, avec date, émetteur, brut et retenue déclarée. Ajout, modification, suppression, totaux annuels et ventilation mensuelle ; l’année dépend du mois sélectionné. Les dates futures ne sont pas incluses dans les totaux. Les données sont sauvegardées dans le JSON, sans création de transaction ni ajout au patrimoine ; aucun calcul fiscal ou rendement total. Le poids de chaque position positive datée est affiché en proportion des valorisations courantes déclarées. Ce sont des informations descriptives, pas des recommandations. Les anciens fichiers restent lisibles.
+
+### Rapports imprimables et export des dividendes
+
+Depuis le bilan financier, Imprimer / PDF prépare un document isolé du tableau de bord, pour la période et le compte sélectionnés, avec synthèse, comparaison, catégories et détail mensuel. L’enregistrement en PDF dépend de la fonction d’impression du navigateur ou de l’appareil ; pas de générateur PDF natif. L’export CSV des distributions contient l’année sélectionnée, les encaissements jusqu’à la date du jour, les montants bruts, retenues et nets. Les exports contiennent des données personnelles et ne sont pas des documents bancaires ou fiscaux certifiés.
