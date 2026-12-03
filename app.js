@@ -488,7 +488,9 @@ $("report-export").addEventListener("click",()=>{const r=reportData(),p=r.curren
 function resetInvestment(){investmentEdit=null;$("investment-form").reset();$("investment-date").value=dateLocal();$("investment-cancel").hidden=true;}
 $("investment-date").value=dateLocal();$("investment-cancel").addEventListener("click",resetInvestment);
 $("investment-form").addEventListener("submit",e=>{e.preventDefault();const x={id:investmentEdit||crypto.randomUUID(),name:$("investment-name").value.trim(),kind:$("investment-kind").value,cost:amount("investment-basis"),value:amount("investment-valuation"),date:$("investment-date").value};if(save({...state,investments:[...state.investments.filter(a=>a.id!==x.id),x]},"Position enregistrée.")){resetInvestment();$("investment-editor").open=false;}});
+$("investment-export").addEventListener("click",()=>{if(!state.investments.length||loadProblem)return;download("funds-portefeuille-"+dateLocal()+".csv",investmentExportCsv(state.investments,dateLocal()),"text/csv;charset=utf-8");notice("Portefeuille exporté. Ce fichier contient vos données déclarées.");});
 function renderInvestments(){
+ $("investment-export").disabled=!state.investments.length||!!loadProblem;
  const r=investmentSummary(state.investments,dateLocal()),list=$("investment-list"),allocation=$("investment-allocation");list.replaceChildren();allocation.replaceChildren();
  $("investment-cost").textContent=money(r.cost);$("investment-value").textContent=money(r.value);$("investment-gain").textContent=money(r.gain)+(r.ratio===null?"":" · "+new Intl.NumberFormat("fr-FR",{style:"percent",maximumFractionDigits:1}).format(r.ratio));
  if(!state.investments.length)list.append(el("p","Aucune position déclarée.","empty"));
