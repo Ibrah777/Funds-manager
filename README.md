@@ -116,3 +116,7 @@ Registre indépendant des distributions encaissées, en EUR, avec date, émetteu
 ### Rapports imprimables et export des dividendes
 
 Depuis le bilan financier, Imprimer / PDF prépare un document isolé du tableau de bord, pour la période et le compte sélectionnés, avec synthèse, comparaison, catégories et détail mensuel. L’enregistrement en PDF dépend de la fonction d’impression du navigateur ou de l’appareil ; pas de générateur PDF natif. L’export CSV des distributions contient l’année sélectionnée, les encaissements jusqu’à la date du jour, les montants bruts, retenues et nets. Les exports contiennent des données personnelles et ne sont pas des documents bancaires ou fiscaux certifiés.
+
+### Tableau de bord et sauvegardes chiffrées
+
+Le portefeuille affiche les positions en plus-value, moins-value ou à l’équilibre par rapport au coût déclaré, les écarts extrêmes et la date de valorisation la plus ancienne. Les positions à date future sont exclues. Une option de sauvegarde locale chiffre le fichier JSON avec AES-256-GCM, un sel aléatoire de 16 octets, un IV aléatoire de 12 octets, PBKDF2-SHA256 (600 000 itérations) et une phrase secrète de 12 à 256 caractères. Le format versionné est authentifié. La restauration vérifie le contenu et demande une confirmation avant remplacement. Nécessite Web Crypto en contexte sécurisé ; aucun mécanisme de récupération du mot de passe. Le stockage navigateur et les exports ordinaires restent non chiffrés par cette fonction. Une revue indépendante et des essais sur appareils restent nécessaires.
