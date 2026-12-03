@@ -1,4 +1,4 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentExportCsv,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
+const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
 const tx=[{date:'2026-01-01',type:'income',cents:10000,category:'Salaire',account:'A'},{date:'2026-02-01',type:'expense',cents:4000,category:'Courses',account:'A'},{date:'2026-02-02',type:'income',cents:1000,refund:true,account:'A'},{date:'2026-02-02',type:'income',cents:9000,transfer:true,account:'A'},{date:'2026-02-02',type:'expense',cents:2000,category:'Courses',account:'B'}];
 test('period/account report excludes internal transfers and separates refunds',()=>{const p=reportPeriod(tx,'2026-01','2026-02','A');assert.equal(p.net,7000);assert.equal(p.refunds,1000);assert.equal(p.count,3);assert.equal(p.categories[0].cents,4000);});
 test('ordered rules, case/accent normalization, exclusions',()=>{const r={active:true,type:'expense',account:'A',pattern:'Café',category:'Alimentation'};assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE SHOP'},[r]),r);assert.equal(matchCategoryRule({type:'expense',account:'B',description:'CAFE SHOP'},[r]),null);assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE',transfer:true},[r]),null);});
@@ -26,4 +26,13 @@ test('valuation history preserves previous dates, allows same-day corrections an
  assert.throws(()=>investmentWithHistory(b,a));
  assert.throws(()=>validateAdvanced({investments:[{...b,history:[{date:b.date,cost:1000,value:1500}]}]}));
  assert.deepEqual(validateAdvanced({investments:[a]}).investments,[a]);
+});
+
+test('valuation chart and complete CSV exclude future chart points but retain labelled future exports',()=>{
+ const p={name:'=test',kind:'ETF',date:'2026-03-01',cost:1000,value:1500,history:[{date:'2026-01-01',cost:1000,value:1000},{date:'2026-02-01',cost:1000,value:900}]};
+ const r=investmentChartPoints(p,'2026-02-28');
+ assert.equal(r.points.length,2);assert.equal(r.max,1000);assert.equal(r.points[0].x,0);assert.equal(r.points[1].x,1);assert.ok(Math.abs(r.points[1].valueY-.1)<1e-10);
+ assert.equal(investmentChartPoints(p,'2025-12-01').points.length,0);
+ assert.equal(investmentChartPoints(p,'2026-01-01').points[0].x,.5);
+ const csv=investmentHistoryCsv([p],'2026-02-28');assert.ok(csv.includes('"\'=test"'));assert.ok(csv.includes('10,00;9,00;-1,00;"Non"'));assert.ok(csv.includes('10,00;15,00;5,00;"Oui"'));
 });
