@@ -156,6 +156,19 @@ function investmentSummary(rows,today){
  return {cost,value,gain:value-cost,ratio:cost?(value-cost)/cost:null,allocation:[...allocation].map(([kind,cents])=>({kind,cents})).sort((a,b)=>b.cents-a.cents),excluded:rows.length-eligible.length};
 }
 
+function investmentWithHistory(previous,next){
+ const history=(previous?.history||[]).map(x=>({...x}));
+ if(previous&&next.date<previous.date&&history.length)throw Error("La date ne peut pas précéder la dernière valorisation enregistrée.");
+ if(previous&&next.date>previous.date){
+   if(history.length>=100)throw Error("Historique limité à 100 anciennes valorisations. Exportez vos données avant de créer une autre position.");
+   history.push({date:previous.date,cost:previous.cost,value:previous.value});
+ }
+ return {...next,...(history.length?{history}:{})};
+}
+function investmentHistory(position,today){
+ return [...(position.history||[]),{date:position.date,cost:position.cost,value:position.value}].filter(x=>x.date<=today).sort((a,b)=>a.date.localeCompare(b.date));
+}
+
 function investmentExportCsv(rows,today){
  const cell=value=>{let s=String(value);if(/^[\s]*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
  const euro=cents=>(cents/100).toFixed(2).replace(".",",");
@@ -191,7 +204,11 @@ function validateAdvanced(data){
  for(const x of rows){if(!x||!text(x.id,100)||ids.has(x.id))throw Error("Identifiant invalide.");ids.add(x.id);
   if(field==="rules"){if(!text(x.pattern,80)||ruleText(x.pattern).length<3||!Object.hasOwn(ruleCategories,x.type)||!ruleCategories[x.type].includes(x.category)||typeof x.active!=="boolean"||typeof x.account!=="string"||x.account.length>60)throw Error("Règle invalide.");
    output.rules.push({id:x.id,pattern:x.pattern.trim(),type:x.type,category:x.category,active:x.active,account:x.account.trim()});}
-  else{if(!text(x.name,60)||!assetKinds.includes(x.kind)||!amount(x.cost)||!amount(x.value)||!date(x.date))throw Error("Position invalide.");output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date});}
+  else{if(!text(x.name,60)||!assetKinds.includes(x.kind)||!amount(x.cost)||!amount(x.value)||!date(x.date))throw Error("Position invalide.");const history=x.history===undefined?[]:x.history;
+   if(!Array.isArray(history)||history.length>100)throw Error("Historique de position invalide.");
+   let last="";
+   for(const h of history){if(!h||!date(h.date)||h.date<=last||h.date>=x.date||!amount(h.cost)||!amount(h.value))throw Error("Valorisation historique invalide.");last=h.date;}
+   output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date,...(history.length?{history:history.map(h=>({date:h.date,cost:h.cost,value:h.value}))}:{})});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentExportCsv,financeScenario,financeInsights,validateAdvanced};
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentExportCsv,financeScenario,financeInsights,validateAdvanced};
