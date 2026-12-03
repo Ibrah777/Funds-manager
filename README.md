@@ -100,3 +100,7 @@ Rapports mensuels et cumul annuel filtrés par compte, comparaison de périodes 
 ## Préparation de la version stable
 
 Les phases fonctionnelles planifiées sont désormais regroupées. La version 1.0 reste conditionnée aux validations de [la checklist](docs/release-checklist.md). Une première compilation Android 0.13 a réussi ; pour le dernier APK, consulter [Build Android APK](https://github.com/Ibrah777/Funds-manager/actions/workflows/android.yml). Les artefacts debug expirent et ne remplacent pas une distribution signée stable.
+
+## Lot 0.20 — en validation
+
+Import CSV : rejet des groupements de milliers mal formés pour les montants à séparateurs mixtes. Export CSV des positions courantes (coût, valeur, écart latent et inclusion dans le total). Les modifications de valorisation à une date ultérieure conservent le coût et la valeur précédents, jusqu’à 100 anciennes valorisations par position. Une correction le même jour remplace la valeur du jour ; les dates rétroactives sont refusées lorsqu’un historique existe. Les anciennes sauvegardes restent lisibles ; les nouvelles sauvegardes JSON incluent l’historique. Supprimer une position supprime son historique. L’export CSV actuel contient les positions courantes, pas l’ensemble des valorisations historiques. Pas de cotations en direct, ni de rendement calculé à partir de flux d’investissement. CI et essais physiques restent à valider.
