@@ -485,6 +485,20 @@ function renderReport(){
 }
 $("report-period").addEventListener("change",renderReport);
 $("report-export").addEventListener("click",()=>{const r=reportData(),p=r.current,lines=[["Période début","Période fin","Compte","Entrées EUR","Sorties EUR","Remboursements EUR","Flux net EUR","Opérations"].map(csvCell).join(";"),[r.from,r.to,r.account||"Tous",p.income/100,p.expense/100,p.refunds/100,p.net/100,p.count].map(csvCell).join(";"),"",["Mois","Entrées EUR","Sorties EUR","Flux net EUR"].map(csvCell).join(";"),...p.months.map(x=>[x.month,x.income/100,x.expense/100,x.net/100].map(csvCell).join(";")),"",["Catégorie","Dépenses EUR"].map(csvCell).join(";"),...p.categories.map(x=>[x.category,x.cents/100].map(csvCell).join(";"))];download("funds-rapport-"+r.to+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Rapport CSV préparé.");});
+function buildPrintableReport(r){
+ const sheet=$("report-print-sheet"),p=r.current,q=r.previous;
+ sheet.replaceChildren();
+ sheet.append(el("h1","Funds Manager — Bilan financier"),el("p","Période : "+r.from+" à "+r.to+" · Compte : "+(r.account||"Tous les comptes")),el("p","Édité le "+displayDate(dateLocal())+" · "+p.count+" opération(s) · "+p.days+" jour(s) avec opérations"));
+ const table=(title,headers,rows)=>{sheet.append(el("h2",title));const t=el("table"),head=el("thead"),tr=el("tr");for(const h of headers){const th=el("th",h);th.scope="col";tr.append(th);}head.append(tr);t.append(head);const body=el("tbody");for(const row of rows){const line=el("tr");for(const v of row)line.append(el("td",v));body.append(line);}t.append(body);sheet.append(t);};
+ table("Synthèse",["Indicateur","Montant"],[["Entrées brutes",money(p.income)],["Sorties brutes",money(p.expense)],["Dont remboursements (entrées)",money(p.refunds)],["Flux net",money(p.net)]]);
+ sheet.append(el("p",q.count?"Comparaison "+r.prevFrom+" à "+r.prevTo+" : flux net "+money(q.net)+" ; écart "+money(p.net-q.net):"Aucune opération enregistrée pour la période de comparaison."));
+ if(p.months.length)table("Détail mensuel",["Mois","Entrées","Sorties","Flux net"],p.months.map(m=>[m.month,money(m.income),money(m.expense),money(m.net)]));
+ if(p.categories.length)table("Dépenses par catégorie",["Catégorie","Montant"],p.categories.map(c=>[c.category,money(c.cents)]));
+ if(!p.count)sheet.append(el("p","Aucune opération enregistrée : cela ne prouve pas l’absence de dépenses ou de revenus."));
+ sheet.append(el("p","Données déclarées, transferts internes exclus. Document informatif non certifié ; ni relevé bancaire ni déclaration fiscale. Contient des informations financières personnelles."));
+}
+$("report-print").addEventListener("click",()=>{if(loadProblem)return notice("Restaurez une sauvegarde valide avant d’imprimer.",true);buildPrintableReport(reportData());document.body.classList.add("print-financial");try{window.print();}finally{document.body.classList.remove("print-financial");$("report-print-sheet").replaceChildren();}});
+
 function resetInvestment(){investmentEdit=null;$("investment-form").reset();$("investment-date").value=dateLocal();$("investment-cancel").hidden=true;}
 $("investment-date").value=dateLocal();$("investment-cancel").addEventListener("click",resetInvestment);
 $("investment-form").addEventListener("submit",e=>{e.preventDefault();const x={id:investmentEdit||crypto.randomUUID(),name:$("investment-name").value.trim(),kind:$("investment-kind").value,cost:amount("investment-basis"),value:amount("investment-valuation"),date:$("investment-date").value};let next;try{next=investmentWithHistory(state.investments.find(a=>a.id===x.id),x);}catch(error){return notice(error.message,true);}if(save({...state,investments:[...state.investments.filter(a=>a.id!==x.id),next]},"Position enregistrée.")){resetInvestment();$("investment-editor").open=false;}});
@@ -512,9 +526,11 @@ let dividendEdit=null;
 function resetDividend(){dividendEdit=null;$("dividend-form").reset();$("dividend-date").value=dateLocal();$("dividend-date").max=dateLocal();$("dividend-cancel").hidden=true;}
 $("dividend-cancel").onclick=resetDividend;
 $("dividend-form").addEventListener("submit",e=>{e.preventDefault();const x={id:dividendEdit||crypto.randomUUID(),name:$("dividend-name").value.trim(),date:$("dividend-date").value,gross:amount("dividend-amount"),withholding:amount("dividend-withholding")};if(x.date>dateLocal())return notice("La date d’encaissement ne peut pas être future.",true);if(save({...state,dividends:[...state.dividends.filter(a=>a.id!==x.id),x]},"Dividende enregistré."))resetDividend();});
+$("dividend-export").addEventListener("click",()=>{if(loadProblem)return;const year=month().slice(0,4);download("funds-dividendes-"+year+".csv",dividendExportCsv(state.dividends,year,dateLocal()),"text/csv;charset=utf-8");notice("Dividendes exportés. Ce fichier contient vos données déclarées.");});
 function renderDividends(){
  const year=month().slice(0,4),today=dateLocal(),r=dividendSummary(state.dividends,year,today),list=$("dividend-list"),bars=$("dividend-months");
  $("dividend-year").textContent=year+" · "+r.count+" distribution(s) encaissée(s) jusqu’au "+displayDate(today)+".";
+ $("dividend-export").disabled=!r.count||!!loadProblem;
  $("dividend-gross").textContent=money(r.gross);$("dividend-tax").textContent=money(r.withholding);$("dividend-net").textContent=money(r.net);
  list.replaceChildren();bars.replaceChildren();
  const rows=state.dividends.filter(x=>x.date.startsWith(year+"-")).sort((a,b)=>b.date.localeCompare(a.date));
