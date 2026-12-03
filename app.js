@@ -489,8 +489,29 @@ function resetInvestment(){investmentEdit=null;$("investment-form").reset();$("i
 $("investment-date").value=dateLocal();$("investment-cancel").addEventListener("click",resetInvestment);
 $("investment-form").addEventListener("submit",e=>{e.preventDefault();const x={id:investmentEdit||crypto.randomUUID(),name:$("investment-name").value.trim(),kind:$("investment-kind").value,cost:amount("investment-basis"),value:amount("investment-valuation"),date:$("investment-date").value};let next;try{next=investmentWithHistory(state.investments.find(a=>a.id===x.id),x);}catch(error){return notice(error.message,true);}if(save({...state,investments:[...state.investments.filter(a=>a.id!==x.id),next]},"Position enregistrée.")){resetInvestment();$("investment-editor").open=false;}});
 $("investment-export").addEventListener("click",()=>{if(!state.investments.length||loadProblem)return;download("funds-portefeuille-"+dateLocal()+".csv",investmentExportCsv(state.investments,dateLocal()),"text/csv;charset=utf-8");notice("Portefeuille exporté. Ce fichier contient vos données déclarées.");});
+function renderInvestmentChart(){
+ const target=$("investment-chart"),position=state.investments.find(p=>p.id===$("investment-chart-select").value);target.replaceChildren();
+ if(!position)return;
+ const {points,max}=investmentChartPoints(position,dateLocal());
+ if(!points.length){target.append(el("p","Aucune valorisation passée pour cette position.","empty"));return;}
+ const svg=(tag,attrs)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
+ const chart=svg("svg",{viewBox:"0 0 360 180",role:"img","aria-label":"Évolution des coûts et valeurs déclarés de "+position.name});chart.style.width="100%";chart.style.maxWidth="680px";
+ const x=p=>30+p.x*300,y=v=>12+v*136;
+ chart.append(svg("path",{d:"M30 12V148H330",fill:"none",stroke:"currentColor","stroke-opacity":".4"}));
+ for(const [key,dash] of [["costY","5 4"],["valueY",""]]){
+   const line=svg("polyline",{points:points.map(p=>x(p)+","+y(p[key])).join(" "),fill:"none",stroke:"currentColor","stroke-width":key==="valueY"?2.5:1.5,"stroke-dasharray":dash});
+   chart.append(line);
+   for(const p of points){const dot=svg("circle",{cx:x(p),cy:y(p[key]),r:key==="valueY"?3:2,fill:"currentColor"});const tip=svg("title",{});tip.textContent=displayDate(p.date)+" : "+money(key==="valueY"?p.value:p.cost);dot.append(tip);chart.append(dot);}
+ }
+ target.append(el("p","Échelle : 0 à "+money(max)+" · trait continu : valeur · pointillés : coût","muted small"),chart,el("p",displayDate(points[0].date)+" → "+displayDate(points.at(-1).date)+" · "+points.length+" valorisation(s). Ce graphique n’est pas un calcul de rendement.","muted small"));
+}
+$("investment-chart-select").addEventListener("change",renderInvestmentChart);
+$("investment-history-export").addEventListener("click",()=>{if(!state.investments.length||loadProblem)return;download("funds-valorisations-"+dateLocal()+".csv",investmentHistoryCsv(state.investments,dateLocal()),"text/csv;charset=utf-8");notice("Historique exporté. Ce fichier contient vos données déclarées.");});
+
 function renderInvestments(){
  $("investment-export").disabled=!state.investments.length||!!loadProblem;
+ $("investment-history-export").disabled=!state.investments.length||!!loadProblem;
+ const select=$("investment-chart-select"),previous=select.value;select.replaceChildren(...state.investments.map(p=>new Option(p.name,p.id)));if(state.investments.some(p=>p.id===previous))select.value=previous;select.disabled=!state.investments.length;renderInvestmentChart();
  const r=investmentSummary(state.investments,dateLocal()),list=$("investment-list"),allocation=$("investment-allocation");list.replaceChildren();allocation.replaceChildren();
  $("investment-cost").textContent=money(r.cost);$("investment-value").textContent=money(r.value);$("investment-gain").textContent=money(r.gain)+(r.ratio===null?"":" · "+new Intl.NumberFormat("fr-FR",{style:"percent",maximumFractionDigits:1}).format(r.ratio));
  if(!state.investments.length)list.append(el("p","Aucune position déclarée.","empty"));
