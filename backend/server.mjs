@@ -28,7 +28,7 @@ export function decrypt(key,id,revision,payload){
 }
 function validateBackup(data){
  if(!data||typeof data!=='object'||Array.isArray(data)||data.version!==1||!Array.isArray(data.transactions)||!Array.isArray(data.budgets)||data.transactions.length>50000||data.budgets.length>10000)fail(400,'Sauvegarde invalide.');
- for(const k of ['accounts','assets','debts','goals','schedule','foreignAccounts','subscriptions','rules','investments'])if(data[k]!==undefined&&(!Array.isArray(data[k])||data[k].length>5000))fail(400,'Sauvegarde invalide.');
+ for(const k of ['accounts','assets','debts','goals','schedule','foreignAccounts','subscriptions','rules','investments','dividends'])if(data[k]!==undefined&&(!Array.isArray(data[k])||data[k].length>5000))fail(400,'Sauvegarde invalide.');
 }
 async function body(req){
  if((req.headers['content-type']||'').split(';')[0].trim()!=='application/json')fail(415,'JSON requis.');
