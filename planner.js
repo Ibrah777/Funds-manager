@@ -156,6 +156,15 @@ function investmentSummary(rows,today){
  return {cost,value,gain:value-cost,ratio:cost?(value-cost)/cost:null,allocation:[...allocation].map(([kind,cents])=>({kind,cents})).sort((a,b)=>b.cents-a.cents),excluded:rows.length-eligible.length};
 }
 
+function investmentExportCsv(rows,today){
+ const cell=value=>{let s=String(value);if(/^[\s]*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+ const euro=cents=>(cents/100).toFixed(2).replace(".",",");
+ const header=["Position","Type","Date de valorisation","Coût EUR","Valeur EUR","Écart latent EUR","Incluse dans le total"];
+ const lines=[header.map(cell).join(";")];
+ for(const x of rows)lines.push([cell(x.name),cell(x.kind),cell(x.date),euro(x.cost),euro(x.value),euro(x.value-x.cost),cell(x.date<=today?"Oui":"Non (date future)")].join(";"));
+ return "\uFEFF"+lines.join("\r\n");
+}
+
 function financeScenario(initial,monthly,annual,years,inflation){
  if(!Number.isSafeInteger(initial)||initial<0||initial>10000000000||!Number.isSafeInteger(monthly)||monthly<0||monthly>10000000000||!Number.isFinite(annual)||annual<=-100||annual>100||!Number.isFinite(inflation)||inflation<=-100||inflation>100||!Number.isInteger(years)||years<1||years>50)throw Error("Hypothèses invalides.");
  const growth=Math.expm1(Math.log1p(annual/100)/12);let value=initial,rows=[];
@@ -185,4 +194,4 @@ function validateAdvanced(data){
   else{if(!text(x.name,60)||!assetKinds.includes(x.kind)||!amount(x.cost)||!amount(x.value)||!date(x.date))throw Error("Position invalide.");output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,financeScenario,financeInsights,validateAdvanced};
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentExportCsv,financeScenario,financeInsights,validateAdvanced};
