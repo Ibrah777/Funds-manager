@@ -100,7 +100,7 @@ test('isolated public demo on a phone viewport',async()=>{
   await page.locator('#report-period').selectOption('year');
   assert.match(await page.locator('#report-range').innerText(),/opération/);
   await page.emulateMedia({media:'print'});
-  await page.evaluate(()=>{window.print=()=>{const sheet=document.getElementById('report-print-sheet');window.__reportCheck={visible:getComputedStyle(sheet).display!=='none',mainHidden:getComputedStyle(document.querySelector('main')).display==='none',text:sheet.textContent};};});
+  await page.evaluate(()=>{window.print=()=>{const sheet=document.getElementById('report-print-sheet');window.__reportCheck={visible:getComputedStyle(sheet).display!=='none',mainHidden:getComputedStyle(document.querySelector('main')).display==='none',text:sheet.textContent};window.dispatchEvent(new Event('afterprint'));};});
   await page.locator('#report-print').click();
   const printed=await page.evaluate(()=>window.__reportCheck);
   assert.equal(printed.visible,true);assert.equal(printed.mainHidden,true);assert.match(printed.text,/Bilan financier/);
