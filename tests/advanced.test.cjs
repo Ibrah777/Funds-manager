@@ -1,4 +1,4 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
+const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentExportCsv,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
 const tx=[{date:'2026-01-01',type:'income',cents:10000,category:'Salaire',account:'A'},{date:'2026-02-01',type:'expense',cents:4000,category:'Courses',account:'A'},{date:'2026-02-02',type:'income',cents:1000,refund:true,account:'A'},{date:'2026-02-02',type:'income',cents:9000,transfer:true,account:'A'},{date:'2026-02-02',type:'expense',cents:2000,category:'Courses',account:'B'}];
 test('period/account report excludes internal transfers and separates refunds',()=>{const p=reportPeriod(tx,'2026-01','2026-02','A');assert.equal(p.net,7000);assert.equal(p.refunds,1000);assert.equal(p.count,3);assert.equal(p.categories[0].cents,4000);});
 test('ordered rules, case/accent normalization, exclusions',()=>{const r={active:true,type:'expense',account:'A',pattern:'Café',category:'Alimentation'};assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE SHOP'},[r]),r);assert.equal(matchCategoryRule({type:'expense',account:'B',description:'CAFE SHOP'},[r]),null);assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE',transfer:true},[r]),null);});
@@ -6,3 +6,12 @@ test('investment valuations exclude future dates',()=>{assert.equal(investmentSu
 test('scenario with zero return, inflation and invalid input',()=>{assert.equal(financeScenario(10000,1000,0,1,0).value,22000);assert.equal(financeScenario(10000,0,0,1,10).real,9091);assert.throws(()=>financeScenario(10000,0,0,0,0));});
 test('legacy defaults and invalid rule rejected',()=>{assert.deepEqual(validateAdvanced({}),{rules:[],investments:[]});assert.throws(()=>validateAdvanced({rules:[{id:'r',pattern:'a',type:'expense',category:'Autres',account:'',active:true}]}));});
 test('empty financial report is explicitly incomplete',()=>assert.match(financeInsights(reportPeriod([],'2026-01','2026-01'),reportPeriod([],'2025-12','2025-12'),[],{})[0],/Aucune opération/));
+
+test('portfolio CSV quotes labels, neutralizes formulas, preserves negative gains and marks future positions',()=>{
+ const rows=[{name:'=1+1',kind:'ETF',date:'2026-01-01',cost:1200,value:1000},{name:'A;"B"',kind:'Actions',date:'2027-01-01',cost:1000,value:1200}];
+ const csv=investmentExportCsv(rows,'2026-12-03');
+ assert.ok(csv.startsWith('\uFEFF'));assert.ok(csv.includes('"\'=1+1"'));
+ assert.ok(csv.includes('"A;""B"""'));assert.ok(csv.includes('12,00;10,00;-2,00;"Oui"'));
+ assert.ok(csv.includes('10,00;12,00;2,00;"Non (date future)"'));
+ assert.equal(investmentExportCsv([],'2026-12-03').split('\r\n').length,1);
+});
