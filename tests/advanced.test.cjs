@@ -1,4 +1,4 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentDashboard,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
+const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentDashboard,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,encryptBackup,decryptBackup,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
 const tx=[{date:'2026-01-01',type:'income',cents:10000,category:'Salaire',account:'A'},{date:'2026-02-01',type:'expense',cents:4000,category:'Courses',account:'A'},{date:'2026-02-02',type:'income',cents:1000,refund:true,account:'A'},{date:'2026-02-02',type:'income',cents:9000,transfer:true,account:'A'},{date:'2026-02-02',type:'expense',cents:2000,category:'Courses',account:'B'}];
 test('period/account report excludes internal transfers and separates refunds',()=>{const p=reportPeriod(tx,'2026-01','2026-02','A');assert.equal(p.net,7000);assert.equal(p.refunds,1000);assert.equal(p.count,3);assert.equal(p.categories[0].cents,4000);});
 test('ordered rules, case/accent normalization, exclusions',()=>{const r={active:true,type:'expense',account:'A',pattern:'Café',category:'Alimentation'};assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE SHOP'},[r]),r);assert.equal(matchCategoryRule({type:'expense',account:'B',description:'CAFE SHOP'},[r]),null);assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE',transfer:true},[r]),null);});
@@ -60,4 +60,15 @@ test('portfolio dashboard counts only eligible valuations and distinguishes late
  const rows=[{date:'2026-01-01',cost:100,value:120},{date:'2026-02-01',cost:100,value:80},{date:'2026-03-01',cost:100,value:100},{date:'2027-01-01',cost:1,value:20}];
  const d=investmentDashboard(rows,'2026-12-03');assert.equal(d.count,3);assert.equal(d.excluded,1);assert.equal(d.positive,1);assert.equal(d.negative,1);assert.equal(d.unchanged,1);assert.equal(d.topLoss.gain,-20);assert.equal(d.oldest,'2026-01-01');
  assert.equal(investmentDashboard([],'2026-12-03').topGain,null);
+});
+
+test('encrypted backups authenticate ciphertext, reject wrong passwords and preserve data',async()=>{
+ const original={version:1,transactions:[{description:'Donnée fictive privée'}]},password='phrase de test longue';
+ const a=await encryptBackup(original,password),b=await encryptBackup(original,password);
+ assert.notEqual(a.salt,b.salt);assert.notEqual(a.iv,b.iv);assert.ok(!JSON.stringify(a).includes('Donnée fictive'));
+ assert.deepEqual(await decryptBackup(a,password),original);
+ await assert.rejects(decryptBackup(a,'mot de passe erroné'));
+ const tampered={...a,data:(a.data[0]==='A'?'B':'A')+a.data.slice(1)};
+ await assert.rejects(decryptBackup(tampered,password));await assert.rejects(decryptBackup({...a,iterations:1},password));
+ await assert.rejects(encryptBackup(original,'court'));
 });
