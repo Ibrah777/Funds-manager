@@ -210,6 +210,14 @@ function dividendSummary(rows,year,today){
  for(const x of eligible)months[Number(x.date.slice(5,7))-1].net+=x.gross-x.withholding;
  return {gross,withholding,net:gross-withholding,count:eligible.length,months};
 }
+function dividendExportCsv(rows,year,today){
+ const cell=value=>{let s=String(value);if(/^[\s]*[=+@\-\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+ const euro=n=>(n/100).toFixed(2).replace(".",",");
+ const lines=[["Émetteur","Date","Brut EUR","Retenue EUR","Net EUR"].map(cell).join(";")];
+ for(const x of rows.filter(x=>x.date.startsWith(year+"-")&&x.date<=today).sort((a,b)=>a.date.localeCompare(b.date)))lines.push([cell(x.name),cell(x.date),euro(x.gross),euro(x.withholding),euro(x.gross-x.withholding)].join(";"));
+ return "\uFEFF"+lines.join("\r\n");
+}
+
 function investmentConcentration(rows,today){
  const eligible=rows.filter(x=>x.date<=today&&x.value>0),total=eligible.reduce((s,x)=>s+x.value,0);
  return {total,rows:eligible.map(x=>({id:x.id,name:x.name,value:x.value,share:x.value/total})).sort((a,b)=>b.value-a.value)};
@@ -248,4 +256,4 @@ function validateAdvanced(data){
    output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date,...(history.length?{history:history.map(h=>({date:h.date,cost:h.cost,value:h.value}))}:{})});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,investmentConcentration,financeScenario,financeInsights,validateAdvanced};
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced};
