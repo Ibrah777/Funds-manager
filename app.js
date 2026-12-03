@@ -497,7 +497,9 @@ function buildPrintableReport(r){
  if(!p.count)sheet.append(el("p","Aucune opération enregistrée : cela ne prouve pas l’absence de dépenses ou de revenus."));
  sheet.append(el("p","Données déclarées, transferts internes exclus. Document informatif non certifié ; ni relevé bancaire ni déclaration fiscale. Contient des informations financières personnelles."));
 }
-$("report-print").addEventListener("click",()=>{if(loadProblem)return notice("Restaurez une sauvegarde valide avant d’imprimer.",true);buildPrintableReport(reportData());document.body.classList.add("print-financial");try{window.print();}finally{document.body.classList.remove("print-financial");$("report-print-sheet").replaceChildren();}});
+function clearPrintableReport(){document.body.classList.remove("print-financial");$("report-print-sheet").replaceChildren();}
+window.addEventListener("afterprint",clearPrintableReport);
+$("report-print").addEventListener("click",()=>{if(loadProblem)return notice("Restaurez une sauvegarde valide avant d’imprimer.",true);if(typeof window.print!=="function")return notice("Impression non disponible sur cet appareil.",true);buildPrintableReport(reportData());document.body.classList.add("print-financial");try{window.print();}catch(error){clearPrintableReport();notice("Impression indisponible : "+error.message,true);}});
 
 function resetInvestment(){investmentEdit=null;$("investment-form").reset();$("investment-date").value=dateLocal();$("investment-cancel").hidden=true;}
 $("investment-date").value=dateLocal();$("investment-cancel").addEventListener("click",resetInvestment);
