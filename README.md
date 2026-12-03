@@ -104,3 +104,7 @@ Les phases fonctionnelles planifiées sont désormais regroupées. La version 1.
 ## Lot 0.20 — en validation
 
 Import CSV : rejet des groupements de milliers mal formés pour les montants à séparateurs mixtes. Export CSV des positions courantes (coût, valeur, écart latent et inclusion dans le total). Les modifications de valorisation à une date ultérieure conservent le coût et la valeur précédents, jusqu’à 100 anciennes valorisations par position. Une correction le même jour remplace la valeur du jour ; les dates rétroactives sont refusées lorsqu’un historique existe. Les anciennes sauvegardes restent lisibles ; les nouvelles sauvegardes JSON incluent l’historique. Supprimer une position supprime son historique. L’export CSV actuel contient les positions courantes, pas l’ensemble des valorisations historiques. Pas de cotations en direct, ni de rendement calculé à partir de flux d’investissement. CI et essais physiques restent à valider.
+
+### Graphiques et export historique
+
+Sélection d’une position pour tracer son coût et sa valeur déclarés sur une échelle temporelle, à partir de ses valorisations datées passées et présentes. Les dates futures restent exclues du graphique. Le CSV historique séparé contient toutes les valorisations, y compris les dates futures signalées. Les noms et types sont ceux de la position actuelle. Ce graphique n’est pas un rendement, ni une cotation en direct, ni une reconstitution des positions supprimées.
