@@ -108,3 +108,7 @@ Import CSV : rejet des groupements de milliers mal formés pour les montants à 
 ### Graphiques et export historique
 
 Sélection d’une position pour tracer son coût et sa valeur déclarés sur une échelle temporelle, à partir de ses valorisations datées passées et présentes. Les dates futures restent exclues du graphique. Le CSV historique séparé contient toutes les valorisations, y compris les dates futures signalées. Les noms et types sont ceux de la position actuelle. Ce graphique n’est pas un rendement, ni une cotation en direct, ni une reconstitution des positions supprimées.
+
+### Dividendes et concentration
+
+Registre indépendant des distributions encaissées, en EUR, avec date, émetteur, brut et retenue déclarée. Ajout, modification, suppression, totaux annuels et ventilation mensuelle ; l’année dépend du mois sélectionné. Les dates futures ne sont pas incluses dans les totaux. Les données sont sauvegardées dans le JSON, sans création de transaction ni ajout au patrimoine ; aucun calcul fiscal ou rendement total. Le poids de chaque position positive datée est affiché en proportion des valorisations courantes déclarées. Ce sont des informations descriptives, pas des recommandations. Les anciens fichiers restent lisibles.
