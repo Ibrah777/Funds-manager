@@ -1,4 +1,4 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentExportCsv,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
+const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentExportCsv,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
 const tx=[{date:'2026-01-01',type:'income',cents:10000,category:'Salaire',account:'A'},{date:'2026-02-01',type:'expense',cents:4000,category:'Courses',account:'A'},{date:'2026-02-02',type:'income',cents:1000,refund:true,account:'A'},{date:'2026-02-02',type:'income',cents:9000,transfer:true,account:'A'},{date:'2026-02-02',type:'expense',cents:2000,category:'Courses',account:'B'}];
 test('period/account report excludes internal transfers and separates refunds',()=>{const p=reportPeriod(tx,'2026-01','2026-02','A');assert.equal(p.net,7000);assert.equal(p.refunds,1000);assert.equal(p.count,3);assert.equal(p.categories[0].cents,4000);});
 test('ordered rules, case/accent normalization, exclusions',()=>{const r={active:true,type:'expense',account:'A',pattern:'Café',category:'Alimentation'};assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE SHOP'},[r]),r);assert.equal(matchCategoryRule({type:'expense',account:'B',description:'CAFE SHOP'},[r]),null);assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE',transfer:true},[r]),null);});
@@ -14,4 +14,16 @@ test('portfolio CSV quotes labels, neutralizes formulas, preserves negative gain
  assert.ok(csv.includes('"A;""B"""'));assert.ok(csv.includes('12,00;10,00;-2,00;"Oui"'));
  assert.ok(csv.includes('10,00;12,00;2,00;"Non (date future)"'));
  assert.equal(investmentExportCsv([],'2026-12-03').split('\r\n').length,1);
+});
+
+test('valuation history preserves previous dates, allows same-day corrections and validates backups',()=>{
+ const a={id:'p',name:'ETF fictif',kind:'ETF',date:'2026-01-01',cost:1000,value:1200};
+ const b=investmentWithHistory(a,{...a,date:'2026-02-01',value:1500});
+ assert.deepEqual(b.history,[{date:a.date,cost:a.cost,value:a.value}]);
+ assert.equal(investmentWithHistory(b,{...a,date:b.date,value:1600}).history.length,1);
+ assert.equal(investmentHistory(b,'2026-01-15').length,1);
+ assert.deepEqual(validateAdvanced({investments:[b]}).investments,[b]);
+ assert.throws(()=>investmentWithHistory(b,a));
+ assert.throws(()=>validateAdvanced({investments:[{...b,history:[{date:b.date,cost:1000,value:1500}]}]}));
+ assert.deepEqual(validateAdvanced({investments:[a]}).investments,[a]);
 });
