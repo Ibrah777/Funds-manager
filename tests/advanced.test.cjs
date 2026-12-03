@@ -1,4 +1,4 @@
-const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
+const test=require('node:test');const assert=require('node:assert/strict');const {reportPeriod,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,investmentConcentration,financeScenario,financeInsights,validateAdvanced}=require('../planner.js');
 const tx=[{date:'2026-01-01',type:'income',cents:10000,category:'Salaire',account:'A'},{date:'2026-02-01',type:'expense',cents:4000,category:'Courses',account:'A'},{date:'2026-02-02',type:'income',cents:1000,refund:true,account:'A'},{date:'2026-02-02',type:'income',cents:9000,transfer:true,account:'A'},{date:'2026-02-02',type:'expense',cents:2000,category:'Courses',account:'B'}];
 test('period/account report excludes internal transfers and separates refunds',()=>{const p=reportPeriod(tx,'2026-01','2026-02','A');assert.equal(p.net,7000);assert.equal(p.refunds,1000);assert.equal(p.count,3);assert.equal(p.categories[0].cents,4000);});
 test('ordered rules, case/accent normalization, exclusions',()=>{const r={active:true,type:'expense',account:'A',pattern:'Café',category:'Alimentation'};assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE SHOP'},[r]),r);assert.equal(matchCategoryRule({type:'expense',account:'B',description:'CAFE SHOP'},[r]),null);assert.equal(matchCategoryRule({type:'expense',account:'A',description:'CAFE',transfer:true},[r]),null);});
@@ -35,4 +35,16 @@ test('valuation chart and complete CSV exclude future chart points but retain la
  assert.equal(investmentChartPoints(p,'2025-12-01').points.length,0);
  assert.equal(investmentChartPoints(p,'2026-01-01').points[0].x,.5);
  const csv=investmentHistoryCsv([p],'2026-02-28');assert.ok(csv.includes('"\'=test"'));assert.ok(csv.includes('10,00;9,00;-1,00;"Non"'));assert.ok(csv.includes('10,00;15,00;5,00;"Oui"'));
+});
+
+test('dividends validate legacy data, withholding, dates, duplicates and yearly totals',()=>{
+ const a={id:'a',name:'ETF fictif',date:'2026-01-03',gross:1000,withholding:200},b={...a,id:'b',date:'2026-12-30'};
+ assert.deepEqual(validateDividends({}),[]);assert.deepEqual(validateDividends({dividends:[a]}),[a]);
+ const r=dividendSummary([a,b],'2026','2026-12-03');assert.equal(r.net,800);assert.equal(r.months[0].net,800);
+ assert.throws(()=>validateDividends({dividends:[a,a]}));assert.throws(()=>validateDividends({dividends:[{...a,withholding:1001}]}));assert.throws(()=>validateDividends({dividends:[{...a,date:'2026-02-30'}]}));
+});
+test('concentration is descriptive and excludes zero or future valuations',()=>{
+ const a={id:'a',name:'A',date:'2026-01-01',value:300},b={...a,id:'b',value:100},c={...a,id:'c',date:'2027-01-01',value:1000};
+ assert.equal(investmentConcentration([a,b,c],'2026-12-03').rows[0].share,.75);
+ assert.deepEqual(investmentConcentration([{...a,value:0}],'2026-12-03').rows,[]);
 });
