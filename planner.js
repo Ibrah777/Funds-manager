@@ -156,6 +156,12 @@ function investmentSummary(rows,today){
  return {cost,value,gain:value-cost,ratio:cost?(value-cost)/cost:null,allocation:[...allocation].map(([kind,cents])=>({kind,cents})).sort((a,b)=>b.cents-a.cents),excluded:rows.length-eligible.length};
 }
 
+function investmentDashboard(rows,today){
+ const eligible=rows.filter(x=>x.date<=today);
+ const gains=eligible.map(x=>({...x,gain:x.value-x.cost})).sort((a,b)=>b.gain-a.gain);
+ return {count:eligible.length,excluded:rows.length-eligible.length,positive:gains.filter(x=>x.gain>0).length,negative:gains.filter(x=>x.gain<0).length,unchanged:gains.filter(x=>x.gain===0).length,oldest:eligible.reduce((d,x)=>!d||x.date<d?x.date:d,""),topGain:gains.find(x=>x.gain>0)||null,topLoss:gains.slice().reverse().find(x=>x.gain<0)||null};
+}
+
 function investmentWithHistory(previous,next){
  const history=(previous?.history||[]).map(x=>({...x}));
  if(previous&&next.date<previous.date&&history.length)throw Error("La date ne peut pas précéder la dernière valorisation enregistrée.");
@@ -256,4 +262,4 @@ function validateAdvanced(data){
    output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date,...(history.length?{history:history.map(h=>({date:h.date,cost:h.cost,value:h.value}))}:{})});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced};
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentDashboard,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced};
