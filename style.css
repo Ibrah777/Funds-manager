@@ -78,3 +78,15 @@ button.recent-row{width:100%;background:transparent;color:var(--ink);border:0;bo
 #receipt-scanner{grid-column:1/-1}#receipt-scanner textarea{width:100%;min-height:110px;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}#receipt-scanner>button,#receipt-result>button{margin-top:12px}#receipt-result{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}#receipt-scanner .receipt-actions{margin-top:12px}#receipt-status{overflow-wrap:anywhere}
 
 #financial-reports{grid-column:1/-1}#financial-reports .forecast,#investments .forecast{margin:14px 0}.insight-line{padding:10px 0;margin:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#scenario-results{margin-top:16px}#rule-summary{overflow-wrap:anywhere}#rule-list .ledger-row,#investment-list .ledger-row{align-items:center}#category-rules>.actions{margin-top:15px}
+
+/* Isolated report: only the requested report is printed, not the dashboard. */
+#report-print-sheet{display:none}
+@media print{
+ body.print-financial{display:block!important;background:#fff!important;color:#111!important;margin:0!important;padding:0!important}
+ body.print-financial > :not(#report-print-sheet){display:none!important}
+ body.print-financial > #report-print-sheet{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;color:#111!important;background:#fff!important;font:11pt/1.45 system-ui,sans-serif}
+ #report-print-sheet h1{font-size:20pt;margin:0 0 12pt}#report-print-sheet h2{font-size:14pt;margin:16pt 0 6pt;break-after:avoid}
+ #report-print-sheet table{width:100%;border-collapse:collapse;table-layout:auto;margin:0 0 12pt}
+ #report-print-sheet th,#report-print-sheet td{padding:5pt;border:1px solid #bbb;text-align:left;overflow-wrap:anywhere;color:#111!important;background:#fff!important}
+ #report-print-sheet thead{display:table-header-group}#report-print-sheet tr{break-inside:avoid}#report-print-sheet p{color:#111!important}
+}
