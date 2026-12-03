@@ -194,6 +194,27 @@ function investmentExportCsv(rows,today){
  return "\uFEFF"+lines.join("\r\n");
 }
 
+function validateDividends(data){
+ const rows=data.dividends===undefined?[]:data.dividends,ids=new Set();
+ if(!Array.isArray(rows)||rows.length>1000)throw Error("Registre des dividendes invalide.");
+ const money=n=>Number.isSafeInteger(n)&&n>=0&&n<=10000000000;
+ return rows.map(x=>{
+  if(!x||typeof x.id!=="string"||!x.id||x.id.length>100||ids.has(x.id)||typeof x.name!=="string"||!x.name.trim()||x.name.length>60||typeof x.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||!Number.isFinite(Date.parse(x.date))||new Date(x.date).toISOString().slice(0,10)!==x.date||!money(x.gross)||x.gross===0||!money(x.withholding)||x.withholding>x.gross)throw Error("Dividende invalide.");
+  ids.add(x.id);return {id:x.id,name:x.name.trim(),date:x.date,gross:x.gross,withholding:x.withholding};
+ });
+}
+function dividendSummary(rows,year,today){
+ const eligible=rows.filter(x=>x.date.startsWith(year+"-")&&x.date<=today);
+ const gross=eligible.reduce((s,x)=>s+x.gross,0),withholding=eligible.reduce((s,x)=>s+x.withholding,0);
+ const months=Array.from({length:12},(_,i)=>({month:year+"-"+String(i+1).padStart(2,"0"),net:0}));
+ for(const x of eligible)months[Number(x.date.slice(5,7))-1].net+=x.gross-x.withholding;
+ return {gross,withholding,net:gross-withholding,count:eligible.length,months};
+}
+function investmentConcentration(rows,today){
+ const eligible=rows.filter(x=>x.date<=today&&x.value>0),total=eligible.reduce((s,x)=>s+x.value,0);
+ return {total,rows:eligible.map(x=>({id:x.id,name:x.name,value:x.value,share:x.value/total})).sort((a,b)=>b.value-a.value)};
+}
+
 function financeScenario(initial,monthly,annual,years,inflation){
  if(!Number.isSafeInteger(initial)||initial<0||initial>10000000000||!Number.isSafeInteger(monthly)||monthly<0||monthly>10000000000||!Number.isFinite(annual)||annual<=-100||annual>100||!Number.isFinite(inflation)||inflation<=-100||inflation>100||!Number.isInteger(years)||years<1||years>50)throw Error("Hypothèses invalides.");
  const growth=Math.expm1(Math.log1p(annual/100)/12);let value=initial,rows=[];
@@ -227,4 +248,4 @@ function validateAdvanced(data){
    output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date,...(history.length?{history:history.map(h=>({date:h.date,cost:h.cost,value:h.value}))}:{})});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,financeScenario,financeInsights,validateAdvanced};
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,investmentConcentration,financeScenario,financeInsights,validateAdvanced};
