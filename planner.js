@@ -156,6 +156,79 @@ function investmentSummary(rows,today){
  return {cost,value,gain:value-cost,ratio:cost?(value-cost)/cost:null,allocation:[...allocation].map(([kind,cents])=>({kind,cents})).sort((a,b)=>b.cents-a.cents),excluded:rows.length-eligible.length};
 }
 
+function investmentDashboard(rows,today){
+ const eligible=rows.filter(x=>x.date<=today);
+ const gains=eligible.map(x=>({...x,gain:x.value-x.cost})).sort((a,b)=>b.gain-a.gain);
+ return {count:eligible.length,excluded:rows.length-eligible.length,positive:gains.filter(x=>x.gain>0).length,negative:gains.filter(x=>x.gain<0).length,unchanged:gains.filter(x=>x.gain===0).length,oldest:eligible.reduce((d,x)=>!d||x.date<d?x.date:d,""),topGain:gains.find(x=>x.gain>0)||null,topLoss:gains.slice().reverse().find(x=>x.gain<0)||null};
+}
+
+function investmentWithHistory(previous,next){
+ const history=(previous?.history||[]).map(x=>({...x}));
+ if(previous&&next.date<previous.date&&history.length)throw Error("La date ne peut pas précéder la dernière valorisation enregistrée.");
+ if(previous&&next.date>previous.date){
+   if(history.length>=100)throw Error("Historique limité à 100 anciennes valorisations. Exportez vos données avant de créer une autre position.");
+   history.push({date:previous.date,cost:previous.cost,value:previous.value});
+ }
+ return {...next,...(history.length?{history}:{})};
+}
+function investmentHistory(position,today){
+ return [...(position.history||[]),{date:position.date,cost:position.cost,value:position.value}].filter(x=>x.date<=today).sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+function investmentChartPoints(position,today){
+ const entries=investmentHistory(position,today);
+ if(!entries.length)return {points:[],max:0};
+ const start=Date.parse(entries[0].date),end=Date.parse(entries.at(-1).date);
+ const max=Math.max(1,...entries.flatMap(x=>[x.cost,x.value]));
+ const points=entries.map(x=>({...x,x:end===start?.5:(Date.parse(x.date)-start)/(end-start),costY:1-x.cost/max,valueY:1-x.value/max}));
+ return {points,max};
+}
+function investmentHistoryCsv(rows,today){
+ const cell=value=>{let s=String(value);if(/^[\s]*[=+@\-\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+ const euro=n=>(n/100).toFixed(2).replace(".",",");
+ const lines=[["Position","Type actuel","Date de valorisation","Coût EUR","Valeur EUR","Écart latent EUR","Date future"].map(cell).join(";")];
+ for(const p of rows)for(const x of [...(p.history||[]),p])lines.push([cell(p.name),cell(p.kind),cell(x.date),euro(x.cost),euro(x.value),euro(x.value-x.cost),cell(x.date>today?"Oui":"Non")].join(";"));
+ return "\uFEFF"+lines.join("\r\n");
+}
+
+function investmentExportCsv(rows,today){
+ const cell=value=>{let s=String(value);if(/^[\s]*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+ const euro=cents=>(cents/100).toFixed(2).replace(".",",");
+ const header=["Position","Type","Date de valorisation","Coût EUR","Valeur EUR","Écart latent EUR","Incluse dans le total"];
+ const lines=[header.map(cell).join(";")];
+ for(const x of rows)lines.push([cell(x.name),cell(x.kind),cell(x.date),euro(x.cost),euro(x.value),euro(x.value-x.cost),cell(x.date<=today?"Oui":"Non (date future)")].join(";"));
+ return "\uFEFF"+lines.join("\r\n");
+}
+
+function validateDividends(data){
+ const rows=data.dividends===undefined?[]:data.dividends,ids=new Set();
+ if(!Array.isArray(rows)||rows.length>1000)throw Error("Registre des dividendes invalide.");
+ const money=n=>Number.isSafeInteger(n)&&n>=0&&n<=10000000000;
+ return rows.map(x=>{
+  if(!x||typeof x.id!=="string"||!x.id||x.id.length>100||ids.has(x.id)||typeof x.name!=="string"||!x.name.trim()||x.name.length>60||typeof x.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||!Number.isFinite(Date.parse(x.date))||new Date(x.date).toISOString().slice(0,10)!==x.date||!money(x.gross)||x.gross===0||!money(x.withholding)||x.withholding>x.gross)throw Error("Dividende invalide.");
+  ids.add(x.id);return {id:x.id,name:x.name.trim(),date:x.date,gross:x.gross,withholding:x.withholding};
+ });
+}
+function dividendSummary(rows,year,today){
+ const eligible=rows.filter(x=>x.date.startsWith(year+"-")&&x.date<=today);
+ const gross=eligible.reduce((s,x)=>s+x.gross,0),withholding=eligible.reduce((s,x)=>s+x.withholding,0);
+ const months=Array.from({length:12},(_,i)=>({month:year+"-"+String(i+1).padStart(2,"0"),net:0}));
+ for(const x of eligible)months[Number(x.date.slice(5,7))-1].net+=x.gross-x.withholding;
+ return {gross,withholding,net:gross-withholding,count:eligible.length,months};
+}
+function dividendExportCsv(rows,year,today){
+ const cell=value=>{let s=String(value);if(/^[\s]*[=+@\-\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+ const euro=n=>(n/100).toFixed(2).replace(".",",");
+ const lines=[["Émetteur","Date","Brut EUR","Retenue EUR","Net EUR"].map(cell).join(";")];
+ for(const x of rows.filter(x=>x.date.startsWith(year+"-")&&x.date<=today).sort((a,b)=>a.date.localeCompare(b.date)))lines.push([cell(x.name),cell(x.date),euro(x.gross),euro(x.withholding),euro(x.gross-x.withholding)].join(";"));
+ return "\uFEFF"+lines.join("\r\n");
+}
+
+function investmentConcentration(rows,today){
+ const eligible=rows.filter(x=>x.date<=today&&x.value>0),total=eligible.reduce((s,x)=>s+x.value,0);
+ return {total,rows:eligible.map(x=>({id:x.id,name:x.name,value:x.value,share:x.value/total})).sort((a,b)=>b.value-a.value)};
+}
+
 function financeScenario(initial,monthly,annual,years,inflation){
  if(!Number.isSafeInteger(initial)||initial<0||initial>10000000000||!Number.isSafeInteger(monthly)||monthly<0||monthly>10000000000||!Number.isFinite(annual)||annual<=-100||annual>100||!Number.isFinite(inflation)||inflation<=-100||inflation>100||!Number.isInteger(years)||years<1||years>50)throw Error("Hypothèses invalides.");
  const growth=Math.expm1(Math.log1p(annual/100)/12);let value=initial,rows=[];
@@ -182,7 +255,53 @@ function validateAdvanced(data){
  for(const x of rows){if(!x||!text(x.id,100)||ids.has(x.id))throw Error("Identifiant invalide.");ids.add(x.id);
   if(field==="rules"){if(!text(x.pattern,80)||ruleText(x.pattern).length<3||!Object.hasOwn(ruleCategories,x.type)||!ruleCategories[x.type].includes(x.category)||typeof x.active!=="boolean"||typeof x.account!=="string"||x.account.length>60)throw Error("Règle invalide.");
    output.rules.push({id:x.id,pattern:x.pattern.trim(),type:x.type,category:x.category,active:x.active,account:x.account.trim()});}
-  else{if(!text(x.name,60)||!assetKinds.includes(x.kind)||!amount(x.cost)||!amount(x.value)||!date(x.date))throw Error("Position invalide.");output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date});}
+  else{if(!text(x.name,60)||!assetKinds.includes(x.kind)||!amount(x.cost)||!amount(x.value)||!date(x.date))throw Error("Position invalide.");const history=x.history===undefined?[]:x.history;
+   if(!Array.isArray(history)||history.length>100)throw Error("Historique de position invalide.");
+   let last="";
+   for(const h of history){if(!h||!date(h.date)||h.date<=last||h.date>=x.date||!amount(h.cost)||!amount(h.value))throw Error("Valorisation historique invalide.");last=h.date;}
+   output.investments.push({id:x.id,name:x.name,kind:x.kind,cost:x.cost,value:x.value,date:x.date,...(history.length?{history:history.map(h=>({date:h.date,cost:h.cost,value:h.value}))}:{})});}
  }}return output;
 }
-if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,financeScenario,financeInsights,validateAdvanced};
+const BACKUP_LIMIT=15*1024*1024;
+const BACKUP_ROUNDS=600000;
+function backupCrypto(){
+ const api=globalThis.crypto;
+ if(!api?.subtle||!api.getRandomValues)throw Error("Chiffrement indisponible : utilisez HTTPS ou localhost sur un navigateur compatible.");
+ return api;
+}
+function backupBase64(bytes){
+ let binary="";
+ for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+ return btoa(binary);
+}
+function backupDecode(value,max){
+ if(typeof value!=="string"||value.length>4*Math.ceil(max/3)||value.length%4||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error("Sauvegarde chiffrée invalide.");
+ let bytes;
+ try{bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));}catch{throw Error("Sauvegarde chiffrée invalide.");}
+ if(bytes.length>max||backupBase64(bytes)!==value)throw Error("Sauvegarde chiffrée invalide.");
+ return bytes;
+}
+async function backupKey(api,password,salt){
+ if(typeof password!=="string"||password.length<12||password.length>256)throw Error("Mot de passe de 12 à 256 caractères requis.");
+ const material=await api.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+ return api.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:BACKUP_ROUNDS},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+const backupAAD=()=>new TextEncoder().encode("Funds Manager backup v1");
+async function encryptBackup(data,password){
+ const api=backupCrypto(),plain=new TextEncoder().encode(JSON.stringify(data));
+ if(plain.length>BACKUP_LIMIT)throw Error("Sauvegarde trop volumineuse.");
+ const salt=api.getRandomValues(new Uint8Array(16)),iv=api.getRandomValues(new Uint8Array(12)),key=await backupKey(api,password,salt);
+ const ciphertext=await api.subtle.encrypt({name:"AES-GCM",iv,additionalData:backupAAD(),tagLength:128},key,plain);
+ return {format:"funds-encrypted-backup",version:1,kdf:"PBKDF2-SHA256",iterations:BACKUP_ROUNDS,cipher:"AES-256-GCM",salt:backupBase64(salt),iv:backupBase64(iv),data:backupBase64(new Uint8Array(ciphertext))};
+}
+async function decryptBackup(envelope,password){
+ if(!envelope||envelope.format!=="funds-encrypted-backup"||envelope.version!==1||envelope.kdf!=="PBKDF2-SHA256"||envelope.iterations!==BACKUP_ROUNDS||envelope.cipher!=="AES-256-GCM")throw Error("Format de sauvegarde chiffrée non reconnu.");
+ const salt=backupDecode(envelope.salt,16),iv=backupDecode(envelope.iv,12),data=backupDecode(envelope.data,BACKUP_LIMIT+16);
+ if(salt.length!==16||iv.length!==12||data.length<16)throw Error("Sauvegarde chiffrée invalide.");
+ const api=backupCrypto(),key=await backupKey(api,password,salt);
+ let plain;
+ try{plain=await api.subtle.decrypt({name:"AES-GCM",iv,additionalData:backupAAD(),tagLength:128},key,data);}catch{throw Error("Mot de passe incorrect ou fichier altéré.");}
+ try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain));}catch{throw Error("Contenu de sauvegarde invalide.");}
+}
+
+if(typeof module!=="undefined")module.exports={validateSchedule,lastOfMonth,monthDays,projectCash,loanSchedule,savingsProjection,currencyMinor,currencyEUR,renewalDate,validateExtras,subscriptionTotals,parseReceiptText,reportPeriod,ruleText,matchCategoryRule,investmentSummary,investmentDashboard,investmentWithHistory,investmentHistory,investmentChartPoints,investmentHistoryCsv,investmentExportCsv,validateDividends,dividendSummary,dividendExportCsv,investmentConcentration,financeScenario,financeInsights,validateAdvanced,encryptBackup,decryptBackup};

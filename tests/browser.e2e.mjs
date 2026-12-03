@@ -99,6 +99,15 @@ test('isolated public demo on a phone viewport',async()=>{
   await page.locator('.workspace-nav a[data-route=overview]').click();
   await page.locator('#report-period').selectOption('year');
   assert.match(await page.locator('#report-range').innerText(),/opération/);
+  await page.emulateMedia({media:'print'});
+  await page.evaluate(()=>{window.print=()=>{const sheet=document.getElementById('report-print-sheet');window.__reportCheck={visible:getComputedStyle(sheet).display!=='none',mainHidden:getComputedStyle(document.querySelector('main')).display==='none',text:sheet.textContent};window.dispatchEvent(new Event('afterprint'));};});
+  await page.locator('#report-print').click();
+  const printed=await page.evaluate(()=>window.__reportCheck);
+  assert.equal(printed.visible,true);assert.equal(printed.mainHidden,true);assert.match(printed.text,/Bilan financier/);
+  assert.match(printed.text,/Tous les comptes/);
+  assert.equal(await page.locator('#report-print-sheet').textContent(),'');
+  await page.emulateMedia({media:'screen'});
+
   await page.locator('.workspace-nav a[data-route=operations]').click();
   await page.locator('#receipt-text').fill('SHOP TEST\n30/11/2026\nTOTAL TTC 14,40 EUR');
   await page.locator('#receipt-parse').click();

@@ -100,3 +100,23 @@ Rapports mensuels et cumul annuel filtrés par compte, comparaison de périodes 
 ## Préparation de la version stable
 
 Les phases fonctionnelles planifiées sont désormais regroupées. La version 1.0 reste conditionnée aux validations de [la checklist](docs/release-checklist.md). Une première compilation Android 0.13 a réussi ; pour le dernier APK, consulter [Build Android APK](https://github.com/Ibrah777/Funds-manager/actions/workflows/android.yml). Les artefacts debug expirent et ne remplacent pas une distribution signée stable.
+
+## Lot 0.20 — en validation
+
+Import CSV : rejet des groupements de milliers mal formés pour les montants à séparateurs mixtes. Export CSV des positions courantes (coût, valeur, écart latent et inclusion dans le total). Les modifications de valorisation à une date ultérieure conservent le coût et la valeur précédents, jusqu’à 100 anciennes valorisations par position. Une correction le même jour remplace la valeur du jour ; les dates rétroactives sont refusées lorsqu’un historique existe. Les anciennes sauvegardes restent lisibles ; les nouvelles sauvegardes JSON incluent l’historique. Supprimer une position supprime son historique. L’export CSV actuel contient les positions courantes, pas l’ensemble des valorisations historiques. Pas de cotations en direct, ni de rendement calculé à partir de flux d’investissement. CI et essais physiques restent à valider.
+
+### Graphiques et export historique
+
+Sélection d’une position pour tracer son coût et sa valeur déclarés sur une échelle temporelle, à partir de ses valorisations datées passées et présentes. Les dates futures restent exclues du graphique. Le CSV historique séparé contient toutes les valorisations, y compris les dates futures signalées. Les noms et types sont ceux de la position actuelle. Ce graphique n’est pas un rendement, ni une cotation en direct, ni une reconstitution des positions supprimées.
+
+### Dividendes et concentration
+
+Registre indépendant des distributions encaissées, en EUR, avec date, émetteur, brut et retenue déclarée. Ajout, modification, suppression, totaux annuels et ventilation mensuelle ; l’année dépend du mois sélectionné. Les dates futures ne sont pas incluses dans les totaux. Les données sont sauvegardées dans le JSON, sans création de transaction ni ajout au patrimoine ; aucun calcul fiscal ou rendement total. Le poids de chaque position positive datée est affiché en proportion des valorisations courantes déclarées. Ce sont des informations descriptives, pas des recommandations. Les anciens fichiers restent lisibles.
+
+### Rapports imprimables et export des dividendes
+
+Depuis le bilan financier, Imprimer / PDF prépare un document isolé du tableau de bord, pour la période et le compte sélectionnés, avec synthèse, comparaison, catégories et détail mensuel. L’enregistrement en PDF dépend de la fonction d’impression du navigateur ou de l’appareil ; pas de générateur PDF natif. L’export CSV des distributions contient l’année sélectionnée, les encaissements jusqu’à la date du jour, les montants bruts, retenues et nets. Les exports contiennent des données personnelles et ne sont pas des documents bancaires ou fiscaux certifiés.
+
+### Tableau de bord et sauvegardes chiffrées
+
+Le portefeuille affiche les positions en plus-value, moins-value ou à l’équilibre par rapport au coût déclaré, les écarts extrêmes et la date de valorisation la plus ancienne. Les positions à date future sont exclues. Une option de sauvegarde locale chiffre le fichier JSON avec AES-256-GCM, un sel aléatoire de 16 octets, un IV aléatoire de 12 octets, PBKDF2-SHA256 (600 000 itérations) et une phrase secrète de 12 à 256 caractères. Le format versionné est authentifié. La restauration vérifie le contenu et demande une confirmation avant remplacement. Nécessite Web Crypto en contexte sécurisé ; aucun mécanisme de récupération du mot de passe. Le stockage navigateur et les exports ordinaires restent non chiffrés par cette fonction. Une revue indépendante et des essais sur appareils restent nécessaires.
