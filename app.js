@@ -128,6 +128,25 @@ $("csv").addEventListener("click",()=>{const lines=[["Date","Type","Compte","Cat
 $("export").addEventListener("click",()=>{if(loadProblem)return notice("Les données locales sont illisibles. Restaurez une sauvegarde valide.",true);download("funds-backup-"+dateLocal()+".json",JSON.stringify(state,null,2),"application/json");notice("Sauvegarde préparée.");});
 $("import").addEventListener("click",()=>$("file").click());
 $("file").addEventListener("change",async()=>{const file=$("file").files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error("Fichier trop volumineux.");const data=validate(JSON.parse(await file.text()));if(confirm("Remplacer toutes les données locales par cette sauvegarde ?")&&save(data,"Sauvegarde restaurée.",true))resetAllEditors();}catch(e){notice("Import impossible : "+e.message,true);}finally{$("file").value="";}});
+let encryptedBackupBusy=false;
+function backupBusy(value){encryptedBackupBusy=value;$("backup-encrypt").disabled=value;$("backup-decrypt").disabled=value;}
+function takeBackupPassword(){const password=$("backup-password").value,confirmation=$("backup-confirm").value;$("backup-password").value="";$("backup-confirm").value="";return {password,confirmation};}
+$("backup-encrypt").addEventListener("click",async()=>{
+ if(encryptedBackupBusy||loadProblem)return notice("Sauvegarde indisponible pour le moment.",true);
+ const {password,confirmation}=takeBackupPassword();if(password!==confirmation)return notice("Les mots de passe ne correspondent pas.",true);
+ backupBusy(true);try{const envelope=await encryptBackup(state,password);download("funds-chiffre-"+dateLocal()+".json",JSON.stringify(envelope),"application/json");notice("Sauvegarde chiffrée préparée. Conservez votre mot de passe séparément.");}catch(e){notice(e.message,true);}finally{backupBusy(false);}
+});
+$("backup-decrypt").addEventListener("click",()=>{if(!encryptedBackupBusy)$("backup-encrypted-file").click();});
+$("backup-encrypted-file").addEventListener("change",async()=>{
+ const file=$("backup-encrypted-file").files[0];$("backup-encrypted-file").value="";if(!file||encryptedBackupBusy)return;
+ const {password}=takeBackupPassword(),previous=state;backupBusy(true);
+ try{if(file.size>21*1024*1024)throw Error("Fichier trop volumineux.");
+ const data=validate(await decryptBackup(JSON.parse(await file.text()),password));
+ if(state!==previous)throw Error("Les données ont changé pendant la restauration. Réessayez.");
+ if(confirm("Remplacer toutes les données locales par cette sauvegarde chiffrée ?")&&save(data,"Sauvegarde chiffrée restaurée.",true))resetAllEditors();
+ }catch(e){notice("Restauration impossible : "+e.message,true);}finally{backupBusy(false);}
+});
+
 $("reset").addEventListener("click",()=>{if(confirm("Effacer définitivement toutes les données locales, y compris le patrimoine, les dettes et les objectifs ? Cette action est irréversible sans sauvegarde.")&&save(empty(),"Données effacées.",true))resetAllEditors();});
 let theme="light";try{theme=localStorage.getItem("funds-theme")||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");}catch(e){}
 function setTheme(){document.documentElement.dataset.theme=theme;$("theme").textContent=theme==="dark"?"Mode clair":"Mode sombre";}
