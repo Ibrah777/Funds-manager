@@ -1,4 +1,4 @@
-const CACHE="funds-manager-v20-rc1-dividends";
+const CACHE="funds-manager-v20-rc1-dividends-2";
 const ASSETS=["./","./index.html","./style.css","./app.js","./bank-import.js","./analytics.js","./wealth.js","./planner.js","./cloud.js","./banking.js","./manifest.webmanifest","./icon.svg","./icon-192.png","./icon-512.png"];
 const allowed=new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"}))))));
