@@ -46,6 +46,71 @@ test('browser dashboard, transaction, reload, CSV import and offline shell',asyn
  }finally{await browser.close();await new Promise(r=>server.close(r));rmSync(dir,{recursive:true,force:true});}
 });
 
+test('JSON restore preserves edits made before the file finishes loading',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'funds-restore-'));
+ const server=createServer({origin:'http://127.0.0.1',key:randomBytes(32),dataDir:dir,registration:false});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ let browser;
+ try{
+  browser=await chromium.launch({headless:true});
+  const context=await browser.newContext(),page=await context.newPage(),origin='http://127.0.0.1:'+server.address().port;
+  const dialogs=[];
+  page.on('dialog',async dialog=>{dialogs.push(dialog.message());await dialog.accept();});
+  await page.goto(origin+'/#data');
+  const backup={name:'backup.json',mimeType:'application/json',buffer:Buffer.from('{"version":1,"transactions":[],"budgets":[]}')};
+  const file=page.locator('#file');
+  await page.evaluate(()=>{
+   const read=File.prototype.text;
+   File.prototype.text=function(){
+    return new Promise(resolve=>{window.finishBackupRead=()=>resolve(read.call(this));});
+   };
+  });
+  async function addExpense(target,label){
+   await target.locator('.workspace-nav a[data-route=operations]').click();
+   await target.locator('#amount').fill('12.99');
+   await target.locator('#description').fill(label);
+   await target.locator('#save-transaction').click();
+   await target.locator('#transactions').getByText(label).waitFor();
+  }
+  async function waitForBackup(){
+   await file.setInputFiles(backup);
+   await page.waitForFunction(()=>typeof window.finishBackupRead==='function');
+  }
+  async function finishBackup(){
+   await page.evaluate(()=>{window.finishBackupRead();delete window.finishBackupRead;});
+  }
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('funds-manager-v1')).transactions.map(x=>x.description));
+  const noOverwrite=async()=>{
+   await finishBackup();
+   await page.waitForFunction(()=>/ont changé pendant la restauration|Sauvegarde restaurée/.test(document.getElementById('notice').textContent));
+   assert.match(await page.locator('#notice').textContent(),/ont changé pendant la restauration/);
+   assert.deepEqual(dialogs,[]);
+  };
+  await waitForBackup();
+  await addExpense(page,'Dépense du même onglet');
+  await noOverwrite();
+  assert.deepEqual(await saved(),['Dépense du même onglet']);
+
+  await page.locator('.workspace-nav a[data-route=data]').click();
+  await waitForBackup();
+  const other=await page.context().newPage();
+  await other.goto(origin+'/#operations');
+  await addExpense(other,'Dépense d’un autre onglet');
+  await noOverwrite();
+  assert.deepEqual((await saved()).sort(),['Dépense du même onglet','Dépense d’un autre onglet'].sort());
+
+  await waitForBackup();
+  await finishBackup();
+  await page.waitForFunction(()=>document.getElementById('notice').textContent==='Sauvegarde restaurée.');
+  assert.equal(dialogs.length,1);
+  assert.deepEqual(await saved(),[]);
+ }finally{
+  await browser?.close();
+  await new Promise(resolve=>server.close(resolve));
+  rmSync(dir,{recursive:true,force:true});
+ }
+});
+
 test('isolated public demo on a phone viewport',async()=>{
  execFileSync(process.execPath,['scripts/build-site.mjs'],{stdio:'inherit'});
  const root=resolve('public-dist');

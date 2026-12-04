@@ -28,8 +28,9 @@ function validate(data) {
 }
 let state = empty(), editing = null, loadProblem = false, historyPage=0;
 const PAGE_SIZE=50;
+const readStoredBudget=()=>localStorage.getItem(KEY);
 function notice(message, error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
-try { const stored=localStorage.getItem(KEY); if(stored) state=validate(JSON.parse(stored)); } catch(e){loadProblem=true;notice("Impossible de lire les données locales. Restaurez une sauvegarde JSON.",true);}
+try { const stored=readStoredBudget(); if(stored) state=validate(JSON.parse(stored)); } catch(e){loadProblem=true;notice("Impossible de lire les données locales. Restaurez une sauvegarde JSON.",true);}
 function save(next, message, replace=false) {
   if(loadProblem&&!replace){notice("Données locales illisibles. Restaurez une sauvegarde ou confirmez leur effacement avant toute modification.",true);return false;}
   try { const checked=validate(next); localStorage.setItem(KEY,JSON.stringify(checked)); state=checked; loadProblem=false; }
@@ -127,7 +128,22 @@ function csvCell(value){if(typeof value==="number"&&Number.isFinite(value))retur
 $("csv").addEventListener("click",()=>{const lines=[["Date","Type","Compte","Catégorie","Libellé","Montant EUR","Transfert interne","Remboursement","Devise origine","Montant origine"].map(csvCell).join(";")];for(const t of filtered())lines.push([t.date,t.type==="income"?"Revenu":"Dépense",accountOf(t),t.category,t.description].map(csvCell).concat([(t.type==="expense"?"-":"")+(t.cents/100).toFixed(2).replace(".",","),t.transfer?"Oui":"Non",t.refund?"Oui":"Non",t.original?.currency||"",t.original?((t.type==="expense"?"-":"")+(t.original.minor/10**currencyDigits[t.original.currency]).toFixed(currencyDigits[t.original.currency]).replace(".",",")):""]).join(";"));download("funds-"+month()+".csv","\uFEFF"+lines.join("\r\n"),"text/csv;charset=utf-8");notice("Export CSV préparé.");});
 $("export").addEventListener("click",()=>{if(loadProblem)return notice("Les données locales sont illisibles. Restaurez une sauvegarde valide.",true);download("funds-backup-"+dateLocal()+".json",JSON.stringify(state,null,2),"application/json");notice("Sauvegarde préparée.");});
 $("import").addEventListener("click",()=>$("file").click());
-$("file").addEventListener("change",async()=>{const file=$("file").files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error("Fichier trop volumineux.");const data=validate(JSON.parse(await file.text()));if(confirm("Remplacer toutes les données locales par cette sauvegarde ?")&&save(data,"Sauvegarde restaurée.",true))resetAllEditors();}catch(e){notice("Import impossible : "+e.message,true);}finally{$("file").value="";}});
+$("file").addEventListener("change",async()=>{
+ const input=$("file"),file=input.files[0];if(!file)return;
+ input.value="";
+ try{
+  if(file.size>15*1024*1024)throw Error("Fichier trop volumineux.");
+  const previous=state,stored=readStoredBudget();
+  const checkUnchanged=()=>{
+   if(state!==previous||readStoredBudget()!==stored)throw Error("Les données ont changé pendant la restauration. Réessayez.");
+  };
+  const data=validate(JSON.parse(await file.text()));
+  checkUnchanged();
+  if(!confirm("Remplacer toutes les données locales par cette sauvegarde ?"))return;
+  checkUnchanged();
+  if(save(data,"Sauvegarde restaurée.",true))resetAllEditors();
+ }catch(e){notice("Import impossible : "+e.message,true);}
+});
 let encryptedBackupBusy=false;
 function backupBusy(value){encryptedBackupBusy=value;$("backup-encrypt").disabled=value;$("backup-decrypt").disabled=value;}
 function takeBackupPassword(){const password=$("backup-password").value,confirmation=$("backup-confirm").value;$("backup-password").value="";$("backup-confirm").value="";return {password,confirmation};}
