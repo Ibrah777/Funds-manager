@@ -28,8 +28,9 @@ function validate(data) {
 }
 let state = empty(), editing = null, loadProblem = false, historyPage=0;
 const PAGE_SIZE=50;
+const readStoredBudget=()=>localStorage.getItem(KEY);
 function notice(message, error=false){$("notice").textContent=message;$("notice").classList.toggle("error",error);}
-try { const stored=localStorage.getItem(KEY); if(stored) state=validate(JSON.parse(stored)); } catch(e){loadProblem=true;notice("Impossible de lire les données locales. Restaurez une sauvegarde JSON.",true);}
+try { const stored=readStoredBudget(); if(stored) state=validate(JSON.parse(stored)); } catch(e){loadProblem=true;notice("Impossible de lire les données locales. Restaurez une sauvegarde JSON.",true);}
 function save(next, message, replace=false) {
   if(loadProblem&&!replace){notice("Données locales illisibles. Restaurez une sauvegarde ou confirmez leur effacement avant toute modification.",true);return false;}
   try { const checked=validate(next); localStorage.setItem(KEY,JSON.stringify(checked)); state=checked; loadProblem=false; }
@@ -132,9 +133,9 @@ $("file").addEventListener("change",async()=>{
  input.value="";
  try{
   if(file.size>15*1024*1024)throw Error("Fichier trop volumineux.");
-  const previous=state,stored=localStorage.getItem(KEY);
+  const previous=state,stored=readStoredBudget();
   const checkUnchanged=()=>{
-   if(state!==previous||localStorage.getItem(KEY)!==stored)throw Error("Les données ont changé pendant la restauration. Réessayez.");
+   if(state!==previous||readStoredBudget()!==stored)throw Error("Les données ont changé pendant la restauration. Réessayez.");
   };
   const data=validate(JSON.parse(await file.text()));
   checkUnchanged();
